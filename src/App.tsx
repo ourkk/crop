@@ -13,19 +13,7 @@ export const App: React.FC = observer(() => {
   const step = mainStore.step;
 
   return (
-    <div className="app">
-      <header className="app__header">
-        <h1>ตัดต่อวิดีโอออนไลน์ฟรีบนเบราว์เซอร์</h1>
-        <p>
-          ครอป ตัดต่อ ปรับสัดส่วน และเรนเดอร์วิดีโอได้รวดเร็วด้วย ffmpeg.wasm โดยไม่ต้องติดตั้งโปรแกรมใดๆ
-          ไฟล์ของคุณจะไม่ออกจากเครื่อง เพิ่มความปลอดภัยและความเป็นส่วนตัวเต็มที่
-        </p>
-        <nav className="app__nav" aria-label="ลิงก์ด่วน">
-          <a href="#features">ฟีเจอร์เด่น</a>
-          <a href="#faq">คำถามที่พบบ่อย</a>
-        </nav>
-      </header>
-
+    <div className={step === 1 ? 'app app--editor' : 'app'}>
       <main>
         <Steps
           current={step}
@@ -34,7 +22,7 @@ export const App: React.FC = observer(() => {
               mainStore.step = step;
             });
           }}
-          steps={['เลือกไฟล์', 'ตัดต่อ', 'ส่งออก']}
+          steps={['เลือกไฟล์', 'ปรับ crop / trim', 'ส่งออก']}
         />
 
         {step === 0 && <SelectFile />}

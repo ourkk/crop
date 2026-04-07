@@ -1,16 +1,26 @@
 # crop.mov
 
-Quick video edits, right in your web browser. Built with React and [ffmpeg.wasm](https://github.com/ffmpegwasm/ffmpeg.wasm)
+Crop and trim video directly in the browser. Built with React and [ffmpeg.wasm](https://github.com/ffmpegwasm/ffmpeg.wasm)
 
 https://crop.dvgamerr.app
 
-- ✔️ Simple UI
+- ✔️ Crop and trim timeline in-browser
 - ✔️ No watermarks
 - ✔️ Your video files stay on your computer
 
 ## Building
 
-Install the project with `yarn` and then run `yarn build`.
+Install the project with `yarn`, `npm install`, or `bun install`, then run `yarn build`, `npm run build`, or `bun run build`.
+
+## Environment Variables
+
+Create `.env` from `.env.example` when you want to override defaults:
+
+```bash
+cp .env.example .env
+```
+
+`VITE_ENABLE_MT=1` enables multi-core ffmpeg.wasm when `SharedArrayBuffer` is available.
 
 ## Multi-core ffmpeg.wasm
 

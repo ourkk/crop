@@ -9,6 +9,7 @@ const MIN_CROP_SIZE = 100;
 
 interface VideoCropProps {
   onChange: (area: Area) => void;
+  ratioName: string;
   transform: VideoTransform;
   video: HTMLVideoElement;
 }
@@ -30,10 +31,10 @@ const handleDirections = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 export const VideoCrop: React.FC<VideoCropProps> = ({
   transform,
   onChange,
+  ratioName,
   video,
 }) => {
   const { area = [0, 0, video.videoWidth, video.videoHeight] } = transform;
-  const [ratioName, setRatioName] = useState('free');
   const [ratio, setRatio] = useState<Ratio>();
   const canvasPreviewRef = useRef<HTMLCanvasElement>(null);
   const transformRef = useRef(transform);
@@ -41,6 +42,20 @@ export const VideoCrop: React.FC<VideoCropProps> = ({
   useEffect(() => {
     transformRef.current = transform;
   }, [transform]);
+
+  useEffect(() => {
+    if (ratioName === 'free') {
+      setRatio(undefined);
+      return;
+    }
+
+    const split = ratioName.split(':');
+    const newRatio = +split[0] / +split[1];
+    setRatio(newRatio);
+
+    const ensuredArea = ensureRatio(newRatio, area);
+    onChange(ensuredArea);
+  }, [ratioName]);
 
   const { dragProps } = usePointerDrag<{
     dirX: number;
@@ -223,115 +238,84 @@ export const VideoCrop: React.FC<VideoCropProps> = ({
   const cropHeight = Math.trunc(area[3] / 2) * 2;
 
   return (
-    <div>
-      <div className={styles.options}>
-        <div className="select">
-          <select
-            value={ratioName}
-            onChange={e => {
-              const name = e.target.value;
-              setRatioName(name);
-
-              if (name !== 'free') {
-                const split = name.split(':');
-                const newRatio = +split[0] / +split[1];
-                setRatio(newRatio);
-
-                const ensuredArea = ensureRatio(newRatio, area);
-                if (ensuredArea) {
-                  onChange(ensuredArea);
-                }
-              } else {
-                setRatio(undefined);
-              }
+    <div className={styles.editor}>
+      <div className={styles.crop}>
+        <div className={styles.viewport}>
+          <canvas
+            width={video.videoWidth}
+            height={video.videoHeight}
+            className={styles.videoPreview}
+            ref={canvasPreviewRef}
+          />
+          <div
+            className={styles.box}
+            style={{
+              left: `${(area[0] / video.videoWidth) * 100}%`,
+              top: `${(area[1] / video.videoHeight) * 100}%`,
+              width: `${(area[2] / video.videoWidth) * 100}%`,
+              height: `${(area[3] / video.videoHeight) * 100}%`,
             }}
           >
-            <option value="free">Free</option>
-            <option value="1:1">1:1</option>
-            <option value="2:3">2:3</option>
-            <option value="3:2">3:2</option>
-            <option value="3:4">3:4</option>
-            <option value="4:3">4:3</option>
-            <option value="9:16">9:16</option>
-            <option value="16:9">16:9</option>
-          </select>
-        </div>
-      </div>
-      <div className={styles.crop}>
-        <canvas
-          width={video.videoWidth}
-          height={video.videoHeight}
-          className={styles.videoPreview}
-          ref={canvasPreviewRef}
-        />
-        <div
-          className={styles.box}
-          style={{
-            left: `${(area[0] / video.videoWidth) * 100}%`,
-            top: `${(area[1] / video.videoHeight) * 100}%`,
-            width: `${(area[2] / video.videoWidth) * 100}%`,
-            height: `${(area[3] / video.videoHeight) * 100}%`,
-          }}
-        >
-          <div className={styles.dimensions}>
-            {cropWidth}px x {cropHeight}px
-          </div>
-          <svg
-            viewBox="0 0 90 90"
-            xmlns="http://www.w3.org/2000/svg"
-            preserveAspectRatio="none"
-            {...dragProps({ dirX: 0, dirY: 0, area })}
-          >
-            <line
-              x1="30"
-              y1="0"
-              x2="30"
-              y2="90"
-              vectorEffect="non-scaling-stroke"
-            />
-            <line
-              x1="60"
-              y1="0"
-              x2="60"
-              y2="90"
-              vectorEffect="non-scaling-stroke"
-            />
-            <line
-              x1="0"
-              y1="30"
-              x2="90"
-              y2="30"
-              vectorEffect="non-scaling-stroke"
-            />
-            <line
-              x1="0"
-              y1="60"
-              x2="90"
-              y2="60"
-              vectorEffect="non-scaling-stroke"
-            />
-          </svg>
-          <div className={styles.handles}>
-            {handleDirections.map(direction => (
-              <div
-                key={direction}
-                className={styles[`handle-${direction}`]}
-                style={{ cursor: `${direction}-resize` }}
-                {...dragProps({
-                  dirX: direction.includes('e')
-                    ? 1
-                    : direction.includes('w')
-                    ? -1
-                    : 0,
-                  dirY: direction.includes('s')
-                    ? 1
-                    : direction.includes('n')
-                    ? -1
-                    : 0,
-                  area,
-                })}
+            <div className={styles.dimensions}>
+              {cropWidth}px x {cropHeight}px
+            </div>
+            <svg
+              viewBox="0 0 90 90"
+              xmlns="http://www.w3.org/2000/svg"
+              preserveAspectRatio="none"
+              {...dragProps({ dirX: 0, dirY: 0, area })}
+            >
+              <line
+                x1="30"
+                y1="0"
+                x2="30"
+                y2="90"
+                vectorEffect="non-scaling-stroke"
               />
-            ))}
+              <line
+                x1="60"
+                y1="0"
+                x2="60"
+                y2="90"
+                vectorEffect="non-scaling-stroke"
+              />
+              <line
+                x1="0"
+                y1="30"
+                x2="90"
+                y2="30"
+                vectorEffect="non-scaling-stroke"
+              />
+              <line
+                x1="0"
+                y1="60"
+                x2="90"
+                y2="60"
+                vectorEffect="non-scaling-stroke"
+              />
+            </svg>
+            <div className={styles.handles}>
+              {handleDirections.map(direction => (
+                <div
+                  key={direction}
+                  className={styles[`handle-${direction}`]}
+                  style={{ cursor: `${direction}-resize` }}
+                  {...dragProps({
+                    dirX: direction.includes('e')
+                      ? 1
+                      : direction.includes('w')
+                      ? -1
+                      : 0,
+                    dirY: direction.includes('s')
+                      ? 1
+                      : direction.includes('n')
+                      ? -1
+                      : 0,
+                    area,
+                  })}
+                />
+              ))}
+            </div>
           </div>
         </div>
       </div>

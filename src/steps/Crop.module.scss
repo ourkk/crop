@@ -1,9 +1,145 @@
+.step {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+}
+
+.shell {
+  background: #0b0e13;
+  border: 1px solid #1b2430;
+  padding: 1rem;
+  box-shadow: 0 24px 48px -36px rgba(0, 0, 0, 0.85);
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 0.75rem;
+  min-height: 0;
+}
+
+.topbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1rem;
+  align-items: center;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid #1b2430;
+}
+
+.heading {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.windowLabel {
+  color: #8da0b3;
+  font-size: 0.78rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.windowHint {
+  color: #f5f7fa;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
 .controls {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  gap: 0.75rem;
+  align-items: stretch;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
 
-  button:last-child {
-    margin-right: 0;
+.group {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: stretch;
+}
+
+.toolButton,
+.submitButton {
+  margin: 0;
+  min-height: 2.6rem;
+  height: 2.6rem;
+  padding: 0 0.9rem;
+  border-radius: 0;
+  background: #121821;
+  color: #e7edf3;
+  border: 1px solid #2a3644;
+  box-shadow: none;
+  gap: 0.45rem;
+
+  &:hover {
+    transform: none;
+    box-shadow: none;
+    background: #19212c;
+  }
+}
+
+.selectControl {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0 0.9rem;
+  min-height: 2.6rem;
+  border: 1px solid #2a3644;
+  background: #121821;
+  color: #e7edf3;
+  font-size: 0.9rem;
+
+  span {
+    color: #8da0b3;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-size: 0.72rem;
+  }
+
+  select {
+    min-width: 5.6rem;
+    height: 100%;
+  }
+}
+
+.submitButton {
+  background: #0f5bd8;
+  border-color: #0f5bd8;
+  color: white;
+}
+
+.timelinePanel,
+.previewPanel {
+  border: 1px solid #1b2430;
+  background: #080b10;
+  padding: 0.9rem;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.timelinePanel {
+  align-self: start;
+}
+
+.previewPanel {
+  display: flex;
+  align-items: stretch;
+
+  > * {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+  }
+}
+
+@media (max-width: 900px) {
+  .topbar {
+    grid-template-columns: 1fr;
+  }
+
+  .controls {
+    justify-content: flex-start;
   }
 }

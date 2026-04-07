@@ -1,7 +1,10 @@
-.step {
+.step,
+.loading {
   min-width: 0;
   width: 100%;
-  max-width: 500px;
+  background: var(--color-bg-soft);
+  border: 1px solid var(--color-border);
+  padding: 1rem;
 
   progress {
     width: 100%;
@@ -9,7 +12,7 @@
 
   pre {
     max-width: 100%;
-    max-height: 500px;
+    max-height: 28rem;
     overflow-wrap: break-word;
     word-wrap: break-word;
     white-space: pre-wrap;
@@ -18,45 +21,88 @@
   }
 
   video {
-    max-width: 100%;
+    display: block;
+    width: 100%;
+    border: 1px solid var(--color-border);
+    background: #05070b;
   }
 }
 
+.loading {
+  color: var(--color-fg);
+}
+
 .info,
-.actions {
-  margin-bottom: 0.25rem;
+.actions,
+.settings,
+.largeFileWarning {
+  background: #0b0f15;
+  border: 1px solid var(--color-border);
+  padding: 1rem;
 }
 
 .actions {
   display: flex;
   align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.info {
+  color: var(--color-fg-soft);
+}
+
+.settings {
+  display: grid;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+
+  > div {
+    color: var(--color-fg-soft);
+    font-size: 0.92rem;
+  }
+
+  label {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    line-height: 1.5;
+  }
+
+  input[type='checkbox'] {
+    margin-top: 0.2rem;
+  }
+}
+
+.download {
+  margin-right: 0;
 }
 
 .largeFileWarning {
   h3 {
     color: #fbbf24;
-    margin-bottom: 0.75rem;
+    margin: 0 0 0.75rem;
     font-size: 1.1rem;
     font-weight: 600;
   }
 
   p {
-    margin-bottom: 0.5rem;
-    line-height: 1.5;
+    margin: 0 0 0.6rem;
+    line-height: 1.6;
     color: var(--color-fg-soft);
-    font-size: 0.9rem;
+    font-size: 0.92rem;
   }
 
   strong {
-    color: #fca5a5;
+    color: #ffd08a;
   }
 
   a {
-    color: #60a5fa;
+    color: #67b5ff;
     text-decoration: none;
-    
+
     &:hover {
-      color: #93c5fd;
+      color: #93cbff;
       text-decoration: underline;
     }
   }
@@ -64,38 +110,36 @@
 
 .commandSection {
   margin: 1rem 0;
-  padding: 0.75rem;
-  background: var(--color-bg-soft);
-  border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 0.9rem 1rem;
+  background: #090c11;
+  border: 1px solid var(--color-border);
 
   h4 {
-    margin-bottom: 0.4rem;
+    margin: 0 0 0.4rem;
     color: var(--color-fg);
     font-size: 0.95rem;
     font-weight: 600;
   }
 
   p {
+    margin-bottom: 0.55rem;
     color: var(--color-fg-soft);
     font-size: 0.85rem;
-    margin-bottom: 0.5rem;
   }
 }
 
 .commandBox {
   position: relative;
   margin: 0.5rem 0;
-  background: #0d0d12;
-  border-radius: 4px;
-  padding: 0.75rem;
-  padding-right: 2.5rem;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #05070b;
+  padding: 0.8rem;
+  padding-right: 2.8rem;
+  border: 1px solid #1d2631;
 
   pre {
-    color: #34d399;
+    color: #67d39f;
     font-family: 'Courier New', monospace;
-    font-size: 0.8rem;
+    font-size: 0.82rem;
     margin: 0;
     overflow-x: auto;
     white-space: pre-wrap;
@@ -105,54 +149,43 @@
 
 .copyButton {
   position: absolute;
-  top: 0.4rem;
-  right: 0.4rem;
-  background: var(--color-interactive);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 3px;
+  top: 0.45rem;
+  right: 0.45rem;
+  background: #121821;
+  border: 1px solid #2a3644;
   padding: 0.4rem;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s;
 
   svg {
     width: 1rem;
     height: 1rem;
-    color: #9ca3af;
+    color: #dfe7ef;
   }
 
   &:hover {
-    background: var(--color-interactive-hover);
-    
-    svg {
-      color: #e5e7eb;
-    }
-  }
-
-  &:active {
-    transform: scale(0.95);
+    background: #1a2531;
   }
 }
 
 .instructions {
-  margin: 1rem 0 0 0;
-  padding: 0.75rem;
-  background: rgba(59, 130, 246, 0.08);
-  border-radius: 6px;
-  border-left: 3px solid #3b82f6;
+  margin-top: 1rem;
+  padding: 0.9rem 1rem;
+  background: rgba(23, 116, 255, 0.08);
+  border: 1px solid rgba(23, 116, 255, 0.18);
 
   h4 {
-    margin-bottom: 0.5rem;
-    color: #60a5fa;
+    margin: 0 0 0.5rem;
+    color: #7cc1ff;
     font-size: 0.9rem;
     font-weight: 600;
   }
 
   ol {
     margin: 0;
-    padding-left: 1.25rem;
+    padding-left: 1.2rem;
     color: var(--color-fg-soft);
     font-size: 0.85rem;
 
@@ -163,27 +196,12 @@
   }
 
   a {
-    color: #60a5fa;
+    color: #67b5ff;
     text-decoration: none;
-    
+
     &:hover {
-      color: #93c5fd;
+      color: #93cbff;
       text-decoration: underline;
     }
   }
 }
-
-.settings {
-  margin-top: 1rem;
-
-  > div {
-    margin-bottom: 0.4rem;
-    color: var(--color-fg-soft);
-    font-size: 0.9rem;
-
-    &:last-child {
-      margin-bottom: 1em;
-    }
-  }
-}
-

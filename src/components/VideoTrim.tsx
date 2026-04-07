@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { BsPlay, BsPause } from 'react-icons/bs';
 import { usePointerDrag } from 'react-use-pointer-drag';
 import clsx from 'clsx';
 
@@ -14,7 +13,41 @@ interface VideoTrimProps {
 }
 
 const MIN_DURATION = 1;
+const MIN_VISIBLE_DURATION = MIN_DURATION * 2;
 const DURATION_SNAP_FACTOR = 0.02;
+const MAX_ZOOM = 20;
+const TICK_STEPS = [0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
+
+function getVisibleDuration(duration: number, zoom: number) {
+  return clamp(
+    duration / zoom,
+    Math.min(MIN_VISIBLE_DURATION, duration),
+    duration,
+  );
+}
+
+function getTickStep(visibleDuration: number) {
+  return (
+    TICK_STEPS.find(step => visibleDuration / step <= 6) ??
+    TICK_STEPS[TICK_STEPS.length - 1]
+  );
+}
+
+function formatRulerTime(time: number, step: number) {
+  if (step < 1) {
+    return humanTime(time);
+  }
+
+  const totalSeconds = Math.max(0, Math.floor(time));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+
+  return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+}
+
+function formatZoom(zoom: number) {
+  return `${zoom.toFixed(1)}x`;
+}
 
 export const VideoTrim: React.FC<VideoTrimProps> = ({
   onChange,
@@ -22,15 +55,73 @@ export const VideoTrim: React.FC<VideoTrimProps> = ({
   time = [0, video.duration],
 }) => {
   const [currentTime, setCurrentTime] = useState(video.currentTime);
-  const [playing, setPlaying] = useState(!video.paused);
+  const [zoom, setZoom] = useState(1);
+  const [visibleStart, setVisibleStart] = useState(0);
   const ignoreTimeUpdatesRef = useRef(false);
 
   const timelineRef = useRef<HTMLDivElement>(null);
+  const visibleDuration = getVisibleDuration(video.duration, zoom);
+  const visibleDurationRef = useRef(visibleDuration);
+  const visibleEnd = visibleStart + visibleDuration;
+  const maxVisibleStart = Math.max(video.duration - visibleDuration, 0);
+  const tickStep = getTickStep(visibleDuration);
+  const ticks: number[] = [];
+  const firstTick = Math.ceil(visibleStart / tickStep) * tickStep;
+
+  for (
+    let tick = firstTick;
+    tick <= visibleEnd + tickStep * 0.5;
+    tick = Number((tick + tickStep).toFixed(4))
+  ) {
+    ticks.push(tick);
+  }
+
+  const focusTimeline = (targetTime: number, nextZoom = zoom) => {
+    const nextVisibleDuration = getVisibleDuration(video.duration, nextZoom);
+    setVisibleStart(
+      clamp(
+        targetTime - nextVisibleDuration / 2,
+        0,
+        Math.max(video.duration - nextVisibleDuration, 0),
+      ),
+    );
+  };
+
+  const revealTime = (targetTime: number) => {
+    const duration = visibleDurationRef.current;
+    const padding = Math.min(duration * 0.15, 1);
+    const maxStart = Math.max(video.duration - duration, 0);
+
+    setVisibleStart(start => {
+      if (targetTime < start + padding) {
+        return clamp(targetTime - padding, 0, maxStart);
+      }
+
+      if (targetTime > start + duration - padding) {
+        return clamp(targetTime - duration + padding, 0, maxStart);
+      }
+
+      return start;
+    });
+  };
+
+  const getTimeFromPointer = (x: number, rect: DOMRect) =>
+    clamp(
+      visibleStart + ((x - rect.left) / rect.width) * visibleDuration,
+      0,
+      video.duration,
+    );
+
+  const getTimePosition = (value: number) =>
+    ((clamp(value, visibleStart, visibleEnd) - visibleStart) / visibleDuration) *
+    100;
+
   const { dragProps, dragState } = usePointerDrag<{
     direction: string;
     time?: Time;
     currentTime?: number;
     paused: boolean;
+    visibleStart?: number;
   }>({
     stopPropagation: true,
     pointerDownStopPropagation: true,
@@ -38,90 +129,105 @@ export const VideoTrim: React.FC<VideoTrimProps> = ({
       video.pause();
     },
     onClick: ({ state, x }) => {
-      if (state.direction !== 'move') {
+      if (state.direction === 'move') {
         return;
       }
 
       const rect = timelineRef.current!.getBoundingClientRect();
-      const relativeX =
-        clamp((x - rect.left) / rect.width, 0, 1) * video.duration;
-      const currentTime = clamp(relativeX, state.time![0], state.time![1]);
-      setCurrentTime(currentTime);
-      video.currentTime = currentTime;
+      const nextCurrentTime = clamp(
+        getTimeFromPointer(x, rect),
+        time[0],
+        time[1],
+      );
+      setCurrentTime(nextCurrentTime);
+      video.currentTime = nextCurrentTime;
+      revealTime(nextCurrentTime);
     },
     onMove: ({ x, deltaX, state }) => {
       ignoreTimeUpdatesRef.current = true;
       const rect = timelineRef.current!.getBoundingClientRect();
-
-      let relativeX =
-        clamp((x - rect.left) / rect.width, 0, 1) * video.duration;
-      const newTime: Time = [...time];
+      const pointerTime = getTimeFromPointer(x, rect);
+      const newTime: Time = [...(state.time || time)];
+      let shouldUpdateRange = false;
 
       switch (state.direction) {
-        case 'move':
-          {
-            relativeX = clamp(
-              (deltaX / rect.width) * video.duration,
-              -1 * state.time![0],
-              video.duration - state.time![1],
-            );
-            newTime[0] = state.time![0] + relativeX;
-            newTime[1] = state.time![1] + relativeX;
-
-            const currentTime = clamp(
-              video.currentTime,
-              newTime[0],
-              newTime[1],
-            );
-            setCurrentTime(currentTime);
-            video.currentTime = currentTime;
-          }
+        case 'pan': {
+          const nextVisibleStart = clamp(
+            (state.visibleStart ?? visibleStart) -
+              (deltaX / rect.width) * visibleDuration,
+            0,
+            maxVisibleStart,
+          );
+          setVisibleStart(nextVisibleStart);
           break;
+        }
+        case 'move': {
+          const deltaTime = clamp(
+            (deltaX / rect.width) * visibleDuration,
+            -1 * state.time![0],
+            video.duration - state.time![1],
+          );
+
+          newTime[0] = state.time![0] + deltaTime;
+          newTime[1] = state.time![1] + deltaTime;
+          shouldUpdateRange = true;
+
+          const nextCurrentTime = clamp(video.currentTime, newTime[0], newTime[1]);
+          setCurrentTime(nextCurrentTime);
+          video.currentTime = nextCurrentTime;
+          revealTime(deltaTime >= 0 ? newTime[1] : newTime[0]);
+          break;
+        }
         case 'left':
           newTime[0] = Math.min(
-            relativeX,
+            pointerTime,
             Math.max(newTime[1] - MIN_DURATION, 0),
           );
+          shouldUpdateRange = true;
+
           if (
             Math.abs(newTime[0] - currentTime) <=
-            video.duration * DURATION_SNAP_FACTOR
+            Math.max(visibleDuration * DURATION_SNAP_FACTOR, 0.05)
           ) {
             newTime[0] = currentTime;
           }
 
-          video.currentTime = newTime[0] + 0.01;
+          video.currentTime = Math.min(newTime[0] + 0.01, newTime[1]);
+          revealTime(newTime[0]);
           break;
         case 'right':
           newTime[1] = Math.max(
-            relativeX,
+            pointerTime,
             Math.min(newTime[0] + MIN_DURATION, video.duration),
           );
+          shouldUpdateRange = true;
+
           if (
             Math.abs(newTime[1] - currentTime) <=
-            video.duration * DURATION_SNAP_FACTOR
+            Math.max(visibleDuration * DURATION_SNAP_FACTOR, 0.05)
           ) {
             newTime[1] = currentTime;
           }
 
           video.currentTime = newTime[1];
+          revealTime(newTime[1]);
           break;
-        case 'seek':
-          {
-            const currentTime = clamp(
-              relativeX,
-              state.time![0],
-              state.time![1],
-            );
-            setCurrentTime(currentTime);
-            video.currentTime = currentTime;
-          }
+        case 'seek': {
+          const nextCurrentTime = clamp(pointerTime, state.time![0], state.time![1]);
+          setCurrentTime(nextCurrentTime);
+          video.currentTime = nextCurrentTime;
+          revealTime(nextCurrentTime);
           break;
+        }
       }
 
-      onChange(newTime);
+      if (shouldUpdateRange) {
+        onChange(newTime);
+      }
     },
     onEnd: ({ state }) => {
       ignoreTimeUpdatesRef.current = false;
+
       if (typeof state.currentTime !== 'undefined') {
         video.currentTime = state.currentTime;
       }
@@ -133,9 +239,21 @@ export const VideoTrim: React.FC<VideoTrimProps> = ({
   });
 
   useEffect(() => {
-    const update = () => {
-      setPlaying(!video.paused);
+    visibleDurationRef.current = visibleDuration;
+  }, [visibleDuration]);
 
+  useEffect(() => {
+    setCurrentTime(video.currentTime);
+    setZoom(1);
+    setVisibleStart(0);
+  }, [video]);
+
+  useEffect(() => {
+    setVisibleStart(start => clamp(start, 0, maxVisibleStart));
+  }, [maxVisibleStart]);
+
+  useEffect(() => {
+    const update = () => {
       if (!ignoreTimeUpdatesRef.current) {
         setCurrentTime(video.currentTime);
       }
@@ -152,74 +270,153 @@ export const VideoTrim: React.FC<VideoTrimProps> = ({
       video.removeEventListener('play', update);
       video.removeEventListener('timeupdate', update);
     };
-  }, [video, setPlaying]);
+  }, [video]);
+
+  const resetZoom = () => {
+    setZoom(1);
+    setVisibleStart(0);
+  };
+
+  const handleTimelineWheel: React.WheelEventHandler<HTMLDivElement> = event => {
+    if (!timelineRef.current || video.duration <= MIN_VISIBLE_DURATION) {
+      return;
+    }
+
+    event.preventDefault();
+    const rect = timelineRef.current.getBoundingClientRect();
+    const focusTime = clamp(
+      visibleStart + ((event.clientX - rect.left) / rect.width) * visibleDuration,
+      0,
+      video.duration,
+    );
+    const nextZoom = clamp(event.deltaY < 0 ? zoom * 1.15 : zoom / 1.15, 1, MAX_ZOOM);
+    setZoom(nextZoom);
+    focusTimeline(focusTime, nextZoom);
+  };
 
   return (
-    <>
-      <div className={styles.controls}>
+    <div className={styles.trim}>
+      <div className={styles.toolbar}>
+        <div className={styles.summary}>
+          <span>{humanTime(time[0])}</span>
+          <span>{humanTime(time[1])}</span>
+          <span>ยาว {humanTime(time[1] - time[0])}</span>
+        </div>
         <button
-          onClick={() => {
-            if (video.paused) {
-              video.play();
-            } else {
-              video.pause();
-            }
-          }}
+          className={styles.resetButton}
+          disabled={zoom === 1}
+          onClick={resetZoom}
+          type="button"
         >
-          {playing ? <BsPause /> : <BsPlay />}
+          {formatZoom(zoom)}
         </button>
-        <div className={styles.timeline} ref={timelineRef}>
+      </div>
+
+      <div className={styles.helpText}>
+        Scroll เพื่อ zoom และ drag พื้นที่ว่างเพื่อเลื่อน timeline
+      </div>
+
+      <div
+        className={styles.timeline}
+        onDoubleClick={resetZoom}
+        onWheel={handleTimelineWheel}
+      >
+        <div className={styles.canvas} ref={timelineRef}>
           <div
-            className={styles.range}
-            style={{
-              left: `${(time[0] / video.duration) * 100}%`,
-              right: `${100 - (time[1] / video.duration) * 100}%`,
-            }}
+            className={styles.ruler}
             {...dragProps({
-              direction: 'move',
-              time,
+              direction: 'pan',
+              visibleStart,
               paused: video.paused,
+              time,
+            })}
+          >
+            {ticks.map(tick => (
+              <div
+                className={styles.tick}
+                key={tick}
+                style={{ left: `${getTimePosition(tick)}%` }}
+              >
+                <span>{formatRulerTime(tick, tickStep)}</span>
+              </div>
+            ))}
+          </div>
+
+          <div
+            className={styles.track}
+            {...dragProps({
+              direction: 'pan',
+              visibleStart,
+              paused: video.paused,
+              time,
             })}
           >
             <div
-              className={clsx(styles.handleLeft, {
-                [styles.active]: dragState?.direction === 'left',
-              })}
-              data-time={humanTime(time[0])}
+              className={styles.range}
+              style={{
+                left: `${getTimePosition(time[0])}%`,
+                right: `${100 - getTimePosition(time[1])}%`,
+              }}
               {...dragProps({
-                direction: 'left',
-                currentTime,
+                direction: 'move',
+                time,
                 paused: video.paused,
               })}
-            />
-            <div
-              className={clsx(styles.handleRight, {
-                [styles.active]: dragState?.direction === 'right',
-              })}
-              data-time={humanTime(time[1])}
-              {...dragProps({
-                direction: 'right',
-                currentTime,
-                paused: video.paused,
-              })}
-            />
+            >
+              <div className={styles.rangeInner}>
+                <div className={styles.rangeTitle}>Trim</div>
+                <div className={styles.rangeDuration}>
+                  {humanTime(time[1] - time[0])}
+                </div>
+              </div>
+              <div
+                className={clsx(styles.handleLeft, {
+                  [styles.active]: dragState?.direction === 'left',
+                })}
+                data-time={humanTime(time[0])}
+                {...dragProps({
+                  direction: 'left',
+                  currentTime,
+                  paused: video.paused,
+                  time,
+                })}
+              />
+              <div
+                className={clsx(styles.handleRight, {
+                  [styles.active]: dragState?.direction === 'right',
+                })}
+                data-time={humanTime(time[1])}
+                {...dragProps({
+                  direction: 'right',
+                  currentTime,
+                  paused: video.paused,
+                  time,
+                })}
+              />
+            </div>
           </div>
+
           <div
-            className={clsx(styles.current, {
-              [styles.active]: dragState?.direction === 'seek',
-            })}
+            className={styles.playhead}
             style={{
-              left: `${(currentTime / video.duration) * 100}%`,
+              left: `${getTimePosition(currentTime)}%`,
             }}
             {...dragProps({
               direction: 'seek',
               time,
               paused: video.paused,
             })}
-            data-time={humanTime(currentTime)}
-          ></div>
+          >
+            <div
+              className={clsx(styles.playheadLabel, {
+                [styles.active]: dragState?.direction === 'seek',
+              })}
+            >
+              {humanTime(currentTime)}
+            </div>
+          </div>
         </div>
       </div>
-    </>
+    </div>
   );
 };

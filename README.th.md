@@ -1,10 +1,10 @@
 # ตัดต่อวิดีโอ.com
 
-ตัดต่อวิดีโอได้อย่างรวดเร็วผ่านเว็บเบราว์เซอร์ สร้างด้วย React และ [ffmpeg.wasm](https://github.com/ffmpegwasm/ffmpeg.wasm)
+Crop และ trim วิดีโอผ่านเว็บเบราว์เซอร์ สร้างด้วย React และ [ffmpeg.wasm](https://github.com/ffmpegwasm/ffmpeg.wasm)
 
 https://crop.mov
 
-- ✔️ UI ใช้งานง่าย
+- ✔️ Crop และ trim ได้ในเบราว์เซอร์
 - ✔️ ไม่มีลายน้ำ
 - ✔️ ไฟล์วิดีโอของคุณจะอยู่บนคอมพิวเตอร์ของคุณเท่านั้น
 
@@ -23,19 +23,10 @@ cp .env.example .env
 แก้ไขค่าต่อไปนี้ในไฟล์ `.env`:
 
 ```env
-# Google AdSense Configuration
-VITE_ADSENSE_CLIENT=ca-pub-YOUR_PUBLISHER_ID
-VITE_ADSENSE_SLOT=YOUR_AD_SLOT_ID
+VITE_ENABLE_MT=0
 ```
 
-### วิธีหา AdSense Client และ Slot:
-
-1. เข้า [Google AdSense](https://www.google.com/adsense/)
-2. ไปที่ **Ads** > **Overview** > **By ad unit**
-3. สร้าง ad unit ใหม่หรือเลือก ad unit ที่มีอยู่
-4. คัดลอก:
-   - **Client ID**: `ca-pub-XXXXXXXXXXXXXXXX` (จาก ad code)
-   - **Slot ID**: `data-ad-slot="XXXXXXXXXX"` (จาก ad code)
+ตั้งค่า `VITE_ENABLE_MT=1` เมื่อต้องการเปิดใช้ multi-core ffmpeg.wasm และ environment รองรับ `SharedArrayBuffer`
 
 ## Multi-core ffmpeg.wasm
 
