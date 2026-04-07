@@ -2,7 +2,7 @@
 
 Crop และ trim วิดีโอผ่านเว็บเบราว์เซอร์ สร้างด้วย React และ [ffmpeg.wasm](https://github.com/ffmpegwasm/ffmpeg.wasm)
 
-http://ourkk.com/crop
+[ทดลองใช้งาน](https://ourkk.github.io/crop/)
 
 - ✔️ Crop และ trim ได้ในเบราว์เซอร์
 - ✔️ ไม่มีลายน้ำ
@@ -10,7 +10,21 @@ http://ourkk.com/crop
 
 ## การติดตั้ง
 
-ติดตั้งโปรเจคด้วย `yarn` หรือ `bun` แล้วรัน `yarn build` หรือ `bun run build`
+ติดตั้งโปรเจกต์ด้วย `npm install` หรือ `bun install`
+
+รัน development server ด้วย:
+
+```bash
+npm run dev
+```
+
+สร้าง production build ด้วย:
+
+```bash
+npm run build:dist
+```
+
+ถ้าใช้ Bun ให้ใช้ `bun run dev` และ `bun run build:dist`
 
 ## การตั้งค่า Environment Variables
 

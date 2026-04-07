@@ -2,7 +2,7 @@
 
 Crop and trim video directly in the browser. Built with React and [ffmpeg.wasm](https://github.com/ffmpegwasm/ffmpeg.wasm)
 
-http://ourkk.com/crop
+[Live demo](https://ourkk.github.io/crop/)
 
 - ✔️ Crop and trim timeline in-browser
 - ✔️ No watermarks
@@ -10,7 +10,21 @@ http://ourkk.com/crop
 
 ## Building
 
-Install the project with `yarn`, `npm install`, or `bun install`, then run `yarn build`, `npm run build`, or `bun run build`.
+Install the project with `npm install` or `bun install`.
+
+Run the development server with:
+
+```bash
+npm run dev
+```
+
+Create a production build with:
+
+```bash
+npm run build:dist
+```
+
+If you prefer Bun, use `bun run dev` and `bun run build:dist`.
 
 ## Environment Variables
 
