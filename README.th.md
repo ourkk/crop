@@ -1,8 +1,8 @@
-# ตัดต่อวิดีโอ.com
+# ourkk.com/crop
 
 Crop และ trim วิดีโอผ่านเว็บเบราว์เซอร์ สร้างด้วย React และ [ffmpeg.wasm](https://github.com/ffmpegwasm/ffmpeg.wasm)
 
-https://crop.mov
+http://ourkk.com/crop
 
 - ✔️ Crop และ trim ได้ในเบราว์เซอร์
 - ✔️ ไม่มีลายน้ำ

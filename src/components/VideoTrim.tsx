@@ -115,7 +115,8 @@ export const VideoTrim: React.FC<VideoTrimProps> = ({
     );
 
   const getTimePosition = (value: number) =>
-    ((clamp(value, visibleStart, visibleEnd) - visibleStart) / visibleDuration) *
+    ((clamp(value, visibleStart, visibleEnd) - visibleStart) /
+      visibleDuration) *
     100;
 
   const { dragProps, dragState } = usePointerDrag<{
@@ -174,7 +175,11 @@ export const VideoTrim: React.FC<VideoTrimProps> = ({
           newTime[1] = state.time![1] + deltaTime;
           shouldUpdateRange = true;
 
-          const nextCurrentTime = clamp(video.currentTime, newTime[0], newTime[1]);
+          const nextCurrentTime = clamp(
+            video.currentTime,
+            newTime[0],
+            newTime[1],
+          );
           setCurrentTime(nextCurrentTime);
           video.currentTime = nextCurrentTime;
           revealTime(deltaTime >= 0 ? newTime[1] : newTime[0]);
@@ -215,7 +220,11 @@ export const VideoTrim: React.FC<VideoTrimProps> = ({
           revealTime(newTime[1]);
           break;
         case 'seek': {
-          const nextCurrentTime = clamp(pointerTime, state.time![0], state.time![1]);
+          const nextCurrentTime = clamp(
+            pointerTime,
+            state.time![0],
+            state.time![1],
+          );
           setCurrentTime(nextCurrentTime);
           video.currentTime = nextCurrentTime;
           revealTime(nextCurrentTime);
@@ -279,7 +288,9 @@ export const VideoTrim: React.FC<VideoTrimProps> = ({
     setVisibleStart(0);
   };
 
-  const handleTimelineWheel: React.WheelEventHandler<HTMLDivElement> = event => {
+  const handleTimelineWheel: React.WheelEventHandler<
+    HTMLDivElement
+  > = event => {
     if (!timelineRef.current || video.duration <= MIN_VISIBLE_DURATION) {
       return;
     }
@@ -287,11 +298,16 @@ export const VideoTrim: React.FC<VideoTrimProps> = ({
     event.preventDefault();
     const rect = timelineRef.current.getBoundingClientRect();
     const focusTime = clamp(
-      visibleStart + ((event.clientX - rect.left) / rect.width) * visibleDuration,
+      visibleStart +
+        ((event.clientX - rect.left) / rect.width) * visibleDuration,
       0,
       video.duration,
     );
-    const nextZoom = clamp(event.deltaY < 0 ? zoom * 1.15 : zoom / 1.15, 1, MAX_ZOOM);
+    const nextZoom = clamp(
+      event.deltaY < 0 ? zoom * 1.15 : zoom / 1.15,
+      1,
+      MAX_ZOOM,
+    );
     setZoom(nextZoom);
     focusTimeline(focusTime, nextZoom);
   };
@@ -304,7 +320,10 @@ export const VideoTrim: React.FC<VideoTrimProps> = ({
           <span>{humanTime(time[1])}</span>
           <span>ยาว {humanTime(time[1] - time[0])}</span>
         </div>
-        <div className={styles.toolbarActions} data-testid="trim-toolbar-actions">
+        <div
+          className={styles.toolbarActions}
+          data-testid="trim-toolbar-actions"
+        >
           <button
             className={styles.resetButton}
             disabled={zoom === 1}

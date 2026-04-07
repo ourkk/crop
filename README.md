@@ -1,8 +1,8 @@
-# crop.mov
+# ourkk.com/crop
 
 Crop and trim video directly in the browser. Built with React and [ffmpeg.wasm](https://github.com/ffmpegwasm/ffmpeg.wasm)
 
-https://crop.dvgamerr.app
+http://ourkk.com/crop
 
 - ✔️ Crop and trim timeline in-browser
 - ✔️ No watermarks

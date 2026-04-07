@@ -1,5 +1,5 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://crop.dvgamerr.app/sitemap.xml
-Host: crop.dvgamerr.app
+Sitemap: http://ourkk.com/crop/sitemap.xml
+Host: ourkk.com

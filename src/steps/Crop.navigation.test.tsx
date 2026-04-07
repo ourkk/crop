@@ -39,11 +39,7 @@ vi.mock('../components/VideoCrop', () => ({
 }));
 
 vi.mock('../components/VideoTrim', () => ({
-  VideoTrim: ({
-    toolbarControls,
-  }: {
-    toolbarControls?: React.ReactNode;
-  }) =>
+  VideoTrim: ({ toolbarControls }: { toolbarControls?: React.ReactNode }) =>
     React.createElement(
       'div',
       { 'data-testid': 'video-trim' },
