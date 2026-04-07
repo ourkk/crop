@@ -23,8 +23,6 @@ jobs:
     env:
       # AdSense envs (prefer Secrets, fallback to Repository/Org Variables)
       PROD: true
-      VITE_ADSENSE_CLIENT: ${{ vars.VITE_ADSENSE_CLIENT }}
-      VITE_ADSENSE_SLOT: ${{ vars.VITE_ADSENSE_SLOT }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -49,7 +47,7 @@ jobs:
             ${{ runner.os }}-bun-
 
       - name: Build 🔧
-        run: bun run build
+        run: bun build:dist
 
       - name: Upload artifact 🚀
         uses: actions/upload-pages-artifact@v4
@@ -67,4 +65,4 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

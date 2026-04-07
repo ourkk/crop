@@ -13,6 +13,8 @@ import {
 } from 'react-icons/bs';
 
 import styles from './Crop.module.scss';
+import { Button } from '../components/ui/Button';
+import { Select } from '../components/ui/Select';
 import { mainStore } from '../stores/main';
 import { VideoCrop } from '../components/VideoCrop';
 import { VideoTrim } from '../components/VideoTrim';
@@ -27,10 +29,32 @@ function shouldIgnorePlaybackShortcut(target: EventTarget | null) {
   );
 }
 
+type RatioName = 'free' | '1:1' | '2:3' | '3:2' | '3:4' | '4:3' | '9:16' | '16:9';
+
 export const Crop: React.FC = observer(() => {
   const video = mainStore.video;
   const [playing, setPlaying] = useState(!video?.paused);
-  const [ratioName, setRatioName] = useState('free');
+  const [ratioName, setRatioName] = useState<RatioName>('free');
+  const languageOptions = [
+    {
+      label: mainStore.t('languageEnglish'),
+      value: 'en' as const,
+    },
+    {
+      label: mainStore.t('languageThai'),
+      value: 'th' as const,
+    },
+  ];
+  const ratioOptions = [
+    { label: mainStore.t('ratioFree'), value: 'free' as const },
+    { label: '1:1', value: '1:1' as const },
+    { label: '2:3', value: '2:3' as const },
+    { label: '3:2', value: '3:2' as const },
+    { label: '3:4', value: '3:4' as const },
+    { label: '4:3', value: '4:3' as const },
+    { label: '9:16', value: '9:16' as const },
+    { label: '16:9', value: '16:9' as const },
+  ];
 
   const togglePlayback = () => {
     if (!video) {
@@ -95,7 +119,7 @@ export const Crop: React.FC = observer(() => {
   if (!video) {
     return (
       <div>
-        <span>ไม่ได้เลือกวิดีโอ</span>
+        <span>{mainStore.t('noVideoSelected')}</span>
       </div>
     );
   }
@@ -105,84 +129,107 @@ export const Crop: React.FC = observer(() => {
       <div className={styles.shell}>
         <div className={styles.topbar}>
           <div className={styles.heading}>
-            <span className={styles.windowLabel}>Editor</span>
-            <span className={styles.windowHint}>ถ้าเสร็จแล้วให้กด Submit</span>
+            <span className={styles.windowLabel}>{mainStore.t('editor')}</span>
+            <span className={styles.windowHint}>
+              {mainStore.t('editorHint')}
+            </span>
           </div>
           <div className={styles.controls}>
+            <Select
+              aria-label={mainStore.t('appLanguage')}
+              className={styles.toolbarSelect}
+              label={mainStore.t('appLanguage')}
+              onChange={value => {
+                mainStore.setLanguage(value);
+              }}
+              options={languageOptions}
+              value={mainStore.language}
+            />
             <div className={styles.group}>
-              <button
-                className={styles.toolButton}
+              <Button
+                className={styles.toolbarButton}
                 onClick={() => {
                   void mainStore.selectNewFile();
                 }}
-                title="กลับไปเลือกไฟล์ใหม่"
-                type="button"
+                title={mainStore.t('back')}
+                variant="secondary"
               >
-                <span>Back</span>
-              </button>
-              <button
-                className={styles.toolButton}
+                <span>{mainStore.t('back')}</span>
+              </Button>
+              <Button
+                className={styles.toolbarButton}
                 onClick={() => {
                   mainStore.reset();
                 }}
-                title="รีเซ็ต"
-                type="button"
+                title={mainStore.t('reset')}
+                variant="secondary"
               >
                 <BsArrowCounterclockwise />
-                <span>Reset</span>
-              </button>
-              <button
-                className={styles.submitButton}
+                <span>{mainStore.t('reset')}</span>
+              </Button>
+              <Button
+                className={styles.toolbarButton}
                 onClick={() => {
                   mainStore.goToExport();
                 }}
-                title="Submit"
-                type="button"
+                title={mainStore.t('submit')}
+                variant="accent"
               >
                 <BsCheck />
-                <span>Submit</span>
-              </button>
+                <span>{mainStore.t('submit')}</span>
+              </Button>
             </div>
           </div>
         </div>
 
         <div className={styles.timelinePanel}>
           <VideoTrim
+            labels={{
+              duration: mainStore.t('duration'),
+              help: mainStore.t('trimHelp'),
+              trim: mainStore.t('trim'),
+            }}
+            onChange={time => {
+              runInAction(() => {
+                mainStore.transform = {
+                  ...mainStore.transform,
+                  time,
+                };
+              });
+            }}
             time={mainStore.transform.time}
             toolbarControls={
               <div className={styles.timelineTools}>
-                <button
-                  className={styles.toolButton}
+                <Button
+                  className={styles.toolbarButton}
                   onClick={togglePlayback}
-                  title={playing ? 'หยุดชั่วคราว' : 'เล่น'}
-                  type="button"
+                  title={playing ? mainStore.t('pause') : mainStore.t('play')}
+                  variant="secondary"
                 >
                   {playing ? <BsPause /> : <BsPlay />}
-                  <span>{playing ? 'Pause' : 'Play'}</span>
-                </button>
-                <label className={styles.selectControl}>
-                  <span>Ratio</span>
-                  <select
-                    className={styles.ratioSelect}
-                    data-testid="ratio-select"
-                    value={ratioName}
-                    onChange={event => {
-                      setRatioName(event.target.value);
-                    }}
-                  >
-                    <option value="free">Free</option>
-                    <option value="1:1">1:1</option>
-                    <option value="2:3">2:3</option>
-                    <option value="3:2">3:2</option>
-                    <option value="3:4">3:4</option>
-                    <option value="4:3">4:3</option>
-                    <option value="9:16">9:16</option>
-                    <option value="16:9">16:9</option>
-                  </select>
-                </label>
-                <button
-                  className={styles.toolButton}
-                  title={mainStore.transform.mute ? 'เปิดเสียง' : 'ปิดเสียง'}
+                  <span>
+                    {playing ? mainStore.t('pause') : mainStore.t('play')}
+                  </span>
+                </Button>
+                <Select<RatioName>
+                  className={styles.toolbarSelect}
+                  data-testid="ratio-select"
+                  label={mainStore.t('ratio')}
+                  onChange={value => {
+                    setRatioName(value);
+                  }}
+                  options={ratioOptions}
+                  selectClassName={styles.toolbarSelectInput}
+                  value={ratioName}
+                />
+                <Button
+                  className={styles.toolbarButton}
+                  title={
+                    mainStore.transform.mute
+                      ? mainStore.t('unmute')
+                      : mainStore.t('mute')
+                  }
+                  variant="secondary"
                   onClick={() => {
                     runInAction(() => {
                       const mute = !mainStore.transform.mute;
@@ -193,14 +240,18 @@ export const Crop: React.FC = observer(() => {
                       video.muted = mute;
                     });
                   }}
-                  type="button"
                 >
                   {mainStore.transform.mute ? <BsVolumeMute /> : <BsVolumeUp />}
-                  <span>{mainStore.transform.mute ? 'Unmute' : 'Mute'}</span>
-                </button>
-                <button
-                  className={styles.toolButton}
-                  title="พลิกแนวนอน"
+                  <span>
+                    {mainStore.transform.mute
+                      ? mainStore.t('unmute')
+                      : mainStore.t('mute')}
+                  </span>
+                </Button>
+                <Button
+                  className={styles.toolbarButton}
+                  title={mainStore.t('flipH')}
+                  variant="secondary"
                   onClick={() => {
                     runInAction(() => {
                       const { flipH, area } = mainStore.transform;
@@ -218,14 +269,14 @@ export const Crop: React.FC = observer(() => {
                       };
                     });
                   }}
-                  type="button"
                 >
                   <BsSymmetryVertical />
-                  <span>Flip H</span>
-                </button>
-                <button
-                  className={styles.toolButton}
-                  title="พลิกแนวตั้ง"
+                  <span>{mainStore.t('flipH')}</span>
+                </Button>
+                <Button
+                  className={styles.toolbarButton}
+                  title={mainStore.t('flipV')}
+                  variant="secondary"
                   onClick={() => {
                     runInAction(() => {
                       const { flipV, area } = mainStore.transform;
@@ -243,30 +294,18 @@ export const Crop: React.FC = observer(() => {
                       };
                     });
                   }}
-                  type="button"
                 >
                   <BsSymmetryHorizontal />
-                  <span>Flip V</span>
-                </button>
+                  <span>{mainStore.t('flipV')}</span>
+                </Button>
               </div>
             }
             video={video}
-            onChange={time => {
-              runInAction(() => {
-                mainStore.transform = {
-                  ...mainStore.transform,
-                  time,
-                };
-              });
-            }}
           />
         </div>
 
         <div className={styles.previewPanel}>
           <VideoCrop
-            ratioName={ratioName}
-            transform={mainStore.transform}
-            video={video}
             onChange={area =>
               runInAction(() => {
                 mainStore.transform = {
@@ -275,6 +314,9 @@ export const Crop: React.FC = observer(() => {
                 };
               })
             }
+            ratioName={ratioName}
+            transform={mainStore.transform}
+            video={video}
           />
         </div>
       </div>

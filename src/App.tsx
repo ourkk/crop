@@ -2,13 +2,25 @@ import React from 'react';
 import { observer } from 'mobx-react-lite';
 
 import './index.scss';
+import { AppLanguage } from './i18n';
+import { Select } from './components/ui/Select';
 import { SelectFile } from './steps/SelectFile';
 import { mainStore } from './stores/main';
 import { Crop } from './steps/Crop';
 import { Render } from './steps/Render';
 
 export const App: React.FC = observer(() => {
-  const step = mainStore.step;
+  const { language, step } = mainStore;
+  const languageOptions = [
+    {
+      label: mainStore.t('languageEnglish'),
+      value: 'en' as const,
+    },
+    {
+      label: mainStore.t('languageThai'),
+      value: 'th' as const,
+    },
+  ];
 
   React.useEffect(() => {
     if (step !== 2) {
@@ -26,11 +38,15 @@ export const App: React.FC = observer(() => {
     };
   }, [step]);
 
+  React.useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+
   if (!mainStore.hydrated) {
     return (
       <div className="app">
         <main>
-          <div>กำลังกู้คืนงานล่าสุด...</div>
+          <div>{mainStore.t('restoringLatestWork')}</div>
         </main>
       </div>
     );
@@ -38,6 +54,20 @@ export const App: React.FC = observer(() => {
 
   return (
     <div className={step === 1 ? 'app app--editor' : 'app'}>
+      {step !== 1 && (
+        <div className="appToolbar">
+          <Select<AppLanguage>
+            aria-label={mainStore.t('appLanguage')}
+            className="appLanguage"
+            label={mainStore.t('appLanguage')}
+            onChange={value => {
+              mainStore.setLanguage(value);
+            }}
+            options={languageOptions}
+            value={language}
+          />
+        </div>
+      )}
       <main>
         {step === 0 && <SelectFile />}
         {step === 1 && <Crop />}

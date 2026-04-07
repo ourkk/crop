@@ -2,7 +2,14 @@ import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { makeAutoObservable, reaction, runInAction } from 'mobx';
 import { del, get, set } from 'idb-keyval';
 
+import {
+  AppLanguage,
+  TranslationKey,
+  TranslationParams,
+  translate,
+} from '../i18n';
 import { VideoTransform } from '../types';
+import { ExportFormat } from '../steps/renderExport';
 
 type AppStep = 0 | 1 | 2;
 
@@ -14,13 +21,25 @@ interface PersistedSession {
 
 interface LoadVideoOptions {
   persistFile?: boolean;
+  restoreHydration?: boolean;
   targetStep?: 1 | 2;
   transform?: VideoTransform;
 }
 
 interface MainStoreOptions {
   autoLoadFfmpeg?: boolean;
+  autoLoadPreferences?: boolean;
   autoRestore?: boolean;
+}
+
+interface PersistedPreferences {
+  language: AppLanguage;
+  version: 1;
+}
+
+interface ExecOptions {
+  mimeType?: string;
+  outputName?: string;
 }
 
 const canUseMT =
@@ -31,7 +50,9 @@ const ffmpegWorker = canUseMT ? 'ffmpeg-core.worker.js' : undefined;
 const ffmpegBaseURL = `https://unpkg.com/@ffmpeg/${ffmpegName}@${ffmpegVersion}/dist/esm`;
 const SESSION_STORAGE_KEY = 'tool-crop:session';
 const SESSION_FILE_KEY = 'tool-crop:file';
+const PREFERENCES_STORAGE_KEY = 'tool-crop:preferences';
 const SESSION_VERSION = 1;
+const PREFERENCES_VERSION = 1;
 const isBrowser = typeof window !== 'undefined';
 const isTestEnvironment =
   typeof globalThis === 'object' &&
@@ -150,7 +171,12 @@ class FfmpegStore {
     });
   }
 
-  async exec(file: File, args: string[]) {
+  async exec(file: File, args: string[], options: ExecOptions = {}) {
+    const {
+      mimeType = 'video/mp4',
+      outputName = 'output.mp4',
+    } = options;
+
     this.running = true;
     this.execProgress = 0;
     this.output = '';
@@ -160,11 +186,11 @@ class FfmpegStore {
         'input',
         new Uint8Array(await file.arrayBuffer()),
       );
-      await this.ffmpeg.exec(['-i', 'input', ...args, 'output.mp4']);
+      await this.ffmpeg.exec(['-i', 'input', ...args, outputName]);
 
-      const data = (await this.ffmpeg.readFile('output.mp4')) as Uint8Array;
-      return new File([new Uint8Array(data)], 'output.mp4', {
-        type: 'video/mp4',
+      const data = (await this.ffmpeg.readFile(outputName)) as Uint8Array;
+      return new File([new Uint8Array(data)], outputName, {
+        type: mimeType,
       });
     } finally {
       try {
@@ -173,7 +199,7 @@ class FfmpegStore {
         //
       }
       try {
-        await this.ffmpeg.deleteFile('output.mp4');
+        await this.ffmpeg.deleteFile(outputName);
       } catch {
         //
       }
@@ -191,21 +217,32 @@ class FfmpegStore {
 }
 
 class MainStore {
+  language: AppLanguage = 'en';
   file: File | undefined = undefined;
   fileLoading = false;
-  hydrated = true;
   transform: VideoTransform = {};
 
   ffmpeg = new FfmpegStore();
 
   step: AppStep = 0;
   video: HTMLVideoElement | undefined = undefined;
+  outputFormat: ExportFormat | undefined = undefined;
   outputUrl: string | undefined = undefined;
   private inputUrl: string | undefined = undefined;
   private pendingStep: 1 | 2 = 1;
+  private preferencesHydrated = true;
+  private sessionHydrated = true;
+
+  get hydrated() {
+    return this.preferencesHydrated && this.sessionHydrated;
+  }
 
   constructor(options: MainStoreOptions = {}) {
-    const { autoLoadFfmpeg = true, autoRestore = true } = options;
+    const {
+      autoLoadFfmpeg = true,
+      autoLoadPreferences = true,
+      autoRestore = true,
+    } = options;
     makeAutoObservable(this);
 
     if (autoLoadFfmpeg) {
@@ -231,11 +268,23 @@ class MainStore {
       },
     );
 
+    reaction(
+      () => this.language,
+      () => {
+        void this.persistPreferences();
+      },
+    );
+
+    if (autoLoadPreferences && isBrowser) {
+      this.preferencesHydrated = false;
+      void this.restorePreferences();
+    }
+
     if (autoRestore && isBrowser) {
       const snapshot = this.readPersistedSession();
 
       if (snapshot) {
-        this.hydrated = false;
+        this.sessionHydrated = false;
         void this.restoreSession(snapshot);
       }
     }
@@ -252,6 +301,28 @@ class MainStore {
     if (this.outputUrl) {
       URL.revokeObjectURL(this.outputUrl);
       this.outputUrl = undefined;
+      this.outputFormat = undefined;
+    }
+  }
+
+  private async restorePreferences() {
+    try {
+      const persisted = await get<PersistedPreferences>(PREFERENCES_STORAGE_KEY);
+
+      if (
+        persisted?.version === PREFERENCES_VERSION &&
+        (persisted.language === 'en' || persisted.language === 'th')
+      ) {
+        runInAction(() => {
+          this.language = persisted.language;
+        });
+      }
+    } catch (error) {
+      console.error('Unable to restore preferences', error);
+    } finally {
+      runInAction(() => {
+        this.preferencesHydrated = true;
+      });
     }
   }
 
@@ -284,6 +355,17 @@ class MainStore {
       };
     } catch {
       return undefined;
+    }
+  }
+
+  private async persistPreferences() {
+    try {
+      await set(PREFERENCES_STORAGE_KEY, {
+        language: this.language,
+        version: PREFERENCES_VERSION,
+      } satisfies PersistedPreferences);
+    } catch (error) {
+      console.error('Unable to persist preferences', error);
     }
   }
 
@@ -337,7 +419,7 @@ class MainStore {
   async restoreSession(snapshot = this.readPersistedSession()) {
     if (!snapshot) {
       runInAction(() => {
-        this.hydrated = true;
+        this.sessionHydrated = true;
       });
       return;
     }
@@ -349,13 +431,14 @@ class MainStore {
         await this.clearPersistedSession();
 
         runInAction(() => {
-          this.hydrated = true;
+          this.sessionHydrated = true;
         });
         return;
       }
 
       await this.loadVideo(file, {
         persistFile: false,
+        restoreHydration: true,
         targetStep: snapshot.step,
         transform: snapshot.transform,
       });
@@ -364,9 +447,17 @@ class MainStore {
       await this.clearPersistedSession();
 
       runInAction(() => {
-        this.hydrated = true;
+        this.sessionHydrated = true;
       });
     }
+  }
+
+  setLanguage(language: AppLanguage) {
+    this.language = language;
+  }
+
+  t(key: TranslationKey, params?: TranslationParams) {
+    return translate(this.language, key, params);
   }
 
   reset(transform: VideoTransform = {}) {
@@ -405,15 +496,16 @@ class MainStore {
     this.fileLoading = false;
     this.step = 0;
     this.transform = {};
-    this.hydrated = true;
+    this.sessionHydrated = true;
     this.ffmpeg.onLoadCallback = undefined;
     this.revokeInputUrl();
     this.revokeOutputUrl();
     await this.clearPersistedSession();
   }
 
-  setOutputFile(file: File) {
+  setOutputFile(file: File, format: ExportFormat) {
     this.revokeOutputUrl();
+    this.outputFormat = format;
     this.outputUrl = URL.createObjectURL(file);
   }
 
@@ -422,7 +514,12 @@ class MainStore {
   }
 
   async loadVideo(file: File, options: LoadVideoOptions = {}) {
-    const { persistFile = true, targetStep = 1, transform = {} } = options;
+    const {
+      persistFile = true,
+      restoreHydration = false,
+      targetStep = 1,
+      transform = {},
+    } = options;
 
     this.video?.pause();
     this.video = undefined;
@@ -452,7 +549,9 @@ class MainStore {
           // TODO: Error handling.
           runInAction(() => {
             this.fileLoading = false;
-            this.hydrated = true;
+            if (restoreHydration) {
+              this.sessionHydrated = true;
+            }
           });
         }
       };
@@ -484,7 +583,9 @@ class MainStore {
         runInAction(() => {
           this.fileLoading = false;
           this.step = this.pendingStep;
-          this.hydrated = true;
+          if (restoreHydration) {
+            this.sessionHydrated = true;
+          }
         });
       }
     });
@@ -510,9 +611,15 @@ class MainStore {
   }
 }
 
-export { SESSION_STORAGE_KEY, SESSION_FILE_KEY, MainStore };
+export {
+  PREFERENCES_STORAGE_KEY,
+  SESSION_STORAGE_KEY,
+  SESSION_FILE_KEY,
+  MainStore,
+};
 
 export const mainStore = new MainStore({
   autoLoadFfmpeg: !isTestEnvironment,
+  autoLoadPreferences: !isTestEnvironment,
   autoRestore: !isTestEnvironment,
 });

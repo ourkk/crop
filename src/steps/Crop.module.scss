@@ -68,54 +68,19 @@
   justify-content: flex-end;
 }
 
-.toolButton,
-.submitButton {
+.toolbarButton {
   margin: 0;
   min-height: 2.6rem;
   height: 2.6rem;
   padding: 0 0.9rem;
-  border-radius: 0;
-  background: #121821;
-  color: #e7edf3;
-  border: 1px solid #2a3644;
-  box-shadow: none;
-  gap: 0.45rem;
-
-  &:hover {
-    transform: none;
-    box-shadow: none;
-    background: #19212c;
-  }
 }
 
-.selectControl {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0 0.9rem;
-  min-height: 2.6rem;
-  border: 1px solid #2a3644;
-  background: #121821;
-  color: #e7edf3;
-  font-size: 0.9rem;
-
-  span {
-    color: #8da0b3;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    font-size: 0.72rem;
-  }
-
-  select {
-    min-width: 5.6rem;
-    height: 100%;
-  }
+.toolbarSelect {
+  flex: 0 0 auto;
 }
 
-.submitButton {
-  background: #0f5bd8;
-  border-color: #0f5bd8;
-  color: white;
+.toolbarSelectInput {
+  min-width: 6rem;
 }
 
 .timelinePanel,
@@ -153,16 +118,5 @@
 
   .timelineTools {
     justify-content: flex-start;
-  }
-}
-.ratioSelect {
-  background: transparent;
-  color: #e7edf3;
-  color-scheme: dark;
-  font: inherit;
-
-  option {
-    background: #121821;
-    color: #e7edf3;
   }
 }

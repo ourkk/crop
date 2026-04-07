@@ -18,8 +18,35 @@ const { mockStore } = vi.hoisted(() => {
   return {
     mockStore: {
       goToExport: vi.fn(),
+      language: 'en',
       reset: vi.fn(),
+      setLanguage: vi.fn(),
       selectNewFile: vi.fn(() => Promise.resolve()),
+      t: (key: string) =>
+        (
+          {
+            appLanguage: 'Language',
+            back: 'Back',
+            duration: 'Length',
+            editor: 'Editor',
+            editorHint: 'Review the crop, then submit when ready',
+            flipH: 'Flip H',
+            flipV: 'Flip V',
+            languageEnglish: 'English',
+            languageThai: 'Thai',
+            mute: 'Mute',
+            noVideoSelected: 'No video selected',
+            pause: 'Pause',
+            play: 'Play',
+            ratio: 'Ratio',
+            ratioFree: 'Free',
+            reset: 'Reset',
+            submit: 'Submit',
+            trim: 'Trim',
+            trimHelp: 'Scroll to zoom',
+            unmute: 'Unmute',
+          } as Record<string, string>
+        )[key] ?? key,
       transform: { mute: false },
       video,
     },
@@ -102,6 +129,34 @@ describe('Crop navigation', () => {
 
     expect(mockStore.selectNewFile).toHaveBeenCalledTimes(1);
     expect(mockStore.goToExport).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      root.unmount();
+    });
+  });
+
+  it('updates the language from the shared toolbar dropdown', () => {
+    const container = document.createElement('div');
+    const root = createRoot(container);
+
+    document.body.appendChild(container);
+
+    act(() => {
+      root.render(React.createElement(Crop));
+    });
+
+    const languageSelect = container.querySelector(
+      'select[aria-label="Language"]',
+    ) as HTMLSelectElement | null;
+
+    expect(languageSelect).not.toBeNull();
+
+    act(() => {
+      languageSelect!.value = 'th';
+      languageSelect!.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+
+    expect(mockStore.setLanguage).toHaveBeenCalledWith('th');
 
     act(() => {
       root.unmount();

@@ -49,6 +49,19 @@ body {
   min-height: calc(100dvh - 2rem);
 }
 
+.appToolbar {
+  width: min(100%, 1180px);
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 1rem 0.75rem;
+}
+
+.appLanguage {
+  select {
+    min-width: 6rem;
+  }
+}
+
 .app main {
   width: min(100%, 1180px);
   display: flex;

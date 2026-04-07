@@ -1,4 +1,3 @@
-import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -51,6 +50,11 @@ describe('VideoTrim', () => {
   it('renders custom toolbar controls beside the zoom button', () => {
     const markup = renderToStaticMarkup(
       <VideoTrim
+        labels={{
+          duration: 'Length',
+          help: 'Scroll to zoom',
+          trim: 'Trim',
+        }}
         onChange={vi.fn()}
         toolbarControls={<button type="button">Play</button>}
         video={createVideo()}
@@ -60,5 +64,7 @@ describe('VideoTrim', () => {
     expect(markup).toContain('1.0x');
     expect(markup).toContain('trim-toolbar-actions');
     expect(markup).toContain('Play');
+    expect(markup).toContain('Length');
+    expect(markup).toContain('Trim');
   });
 });

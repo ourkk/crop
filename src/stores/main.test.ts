@@ -25,7 +25,12 @@ vi.mock('idb-keyval', () => ({
   set: setMock,
 }));
 
-import { MainStore, SESSION_FILE_KEY, SESSION_STORAGE_KEY } from './main';
+import {
+  MainStore,
+  PREFERENCES_STORAGE_KEY,
+  SESSION_FILE_KEY,
+  SESSION_STORAGE_KEY,
+} from './main';
 
 afterEach(() => {
   localStorage.clear();
@@ -37,6 +42,7 @@ describe('MainStore', () => {
   it('persists the current file step and transform to localStorage', async () => {
     const store = new MainStore({
       autoLoadFfmpeg: false,
+      autoLoadPreferences: false,
       autoRestore: false,
     });
     const file = new File(['video'], 'clip.mp4', { type: 'video/mp4' });
@@ -67,6 +73,7 @@ describe('MainStore', () => {
   it('restores the saved file with the persisted export step', async () => {
     const store = new MainStore({
       autoLoadFfmpeg: false,
+      autoLoadPreferences: false,
       autoRestore: false,
     });
     const file = new File(['saved'], 'saved.mp4', { type: 'video/mp4' });
@@ -86,6 +93,7 @@ describe('MainStore', () => {
     expect(getMock).toHaveBeenCalledWith(SESSION_FILE_KEY);
     expect(loadSpy).toHaveBeenCalledWith(file, {
       persistFile: false,
+      restoreHydration: true,
       targetStep: 2,
       transform: { flipH: true },
     });
@@ -94,6 +102,7 @@ describe('MainStore', () => {
   it('clears the persisted session when choosing a new file', async () => {
     const store = new MainStore({
       autoLoadFfmpeg: false,
+      autoLoadPreferences: false,
       autoRestore: false,
     });
     const pause = vi.fn();
@@ -132,6 +141,7 @@ describe('MainStore', () => {
   it('saves the selected file into IndexedDB when loading a video', async () => {
     const store = new MainStore({
       autoLoadFfmpeg: false,
+      autoLoadPreferences: false,
       autoRestore: false,
     });
     const sourceFile = new File(['video'], 'clip.mp4', { type: 'video/mp4' });
@@ -175,6 +185,48 @@ describe('MainStore', () => {
 
     expect(setMock).toHaveBeenCalledWith(SESSION_FILE_KEY, sourceFile);
     expect(store.step).toBe(1);
+    expect(store.hydrated).toBe(true);
+  });
+
+  it('persists the selected language to IndexedDB', async () => {
+    const store = new MainStore({
+      autoLoadFfmpeg: false,
+      autoLoadPreferences: false,
+      autoRestore: false,
+    });
+
+    store.setLanguage('th');
+    await Promise.resolve();
+
+    expect(setMock).toHaveBeenCalledWith(PREFERENCES_STORAGE_KEY, {
+      language: 'th',
+      version: 1,
+    });
+  });
+
+  it('restores the saved language on startup', async () => {
+    getMock.mockImplementation(async key => {
+      if (key === PREFERENCES_STORAGE_KEY) {
+        return {
+          language: 'th',
+          version: 1,
+        };
+      }
+
+      return undefined;
+    });
+
+    const store = new MainStore({
+      autoLoadFfmpeg: false,
+      autoRestore: false,
+    });
+
+    expect(store.hydrated).toBe(false);
+
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(store.language).toBe('th');
     expect(store.hydrated).toBe(true);
   });
 });

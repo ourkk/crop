@@ -12,21 +12,23 @@ import { runInAction } from 'mobx';
 import styles from './Render.module.scss';
 import { mainStore } from '../stores/main';
 import { Slider } from '../components/Slider';
+import { Button } from '../components/ui/Button';
+import { ExportFormat, buildExportConfig } from './renderExport';
 
 export const Render: React.FC = observer(() => {
+  const [copiedFormat, setCopiedFormat] = useState<ExportFormat | undefined>();
   const [logVisible, setLogVisible] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [pendingFormat, setPendingFormat] = useState<ExportFormat>('mp4');
 
-  const { ffmpeg, video, file, outputUrl } = mainStore;
+  const { ffmpeg, file, outputFormat, outputUrl, video } = mainStore;
 
-  // Check if file size exceeds 2GB
   const fileSizeGB = file ? file.size / (1024 * 1024 * 1024) : 0;
   const isLargeFile = fileSizeGB > 1.95;
 
   if (!ffmpeg.loaded) {
     return (
       <div className={styles.loading}>
-        <span>กำลังโหลด FFmpeg... กรุณารอสักครู่!</span>
+        <span>{mainStore.t('loadingFfmpeg')}</span>
         <progress value={ffmpeg.loadProgress} max={1} />
       </div>
     );
@@ -35,7 +37,7 @@ export const Render: React.FC = observer(() => {
   if (!video) {
     return (
       <div>
-        <span>ไม่ได้เลือกวิดีโอ</span>
+        <span>{mainStore.t('noVideoSelected')}</span>
       </div>
     );
   }
@@ -48,247 +50,163 @@ export const Render: React.FC = observer(() => {
   const height =
     Math.trunc((scale * (area ? area[3] : video.videoHeight)) / 2) * 2;
 
-  const generateFfmpegCommand = () => {
-    const filters: string[] = [];
-    const args: string[] = [];
-
-    const { flipH, flipV, area, time, mute } = mainStore.transform;
-
-    if (flipH) {
-      filters.push('hflip');
-    }
-
-    if (flipV) {
-      filters.push('vflip');
-    }
-
-    if (scale !== 1) {
-      filters.push(
-        `scale=${Math.trunc((video.videoWidth * scale) / 2) * 2}:${
-          Math.trunc((video.videoHeight * scale) / 2) * 2
-        }`,
-      );
-    }
-
-    if (
-      area &&
-      (area[0] !== 0 || area[1] !== 0 || area[2] !== 1 || area[3] !== 1)
-    ) {
-      filters.push(`crop=${width}:${height}:${x}:${y}`);
-    }
-
-    if (filters.length > 0) {
-      args.push('-vf', `"${filters.join(', ')}"`);
-    }
-
-    if (time) {
-      let start = 0;
-      if (time[0] > 0) {
-        start = time[0];
-        args.push('-ss', `${start}`);
-      }
-
-      if (time[1] < video.duration) {
-        args.push('-t', `${time[1] - start}`);
-      }
-    }
-
-    const { reEncode = true } = mainStore.transform;
-
-    if (reEncode) {
-      args.push('-c:v', 'libx264');
-      args.push('-preset', 'veryfast');
-    } else {
-      args.push('-c:v', 'copy');
-    }
-
-    if (mute) {
-      args.push('-an');
-    } else {
-      args.push('-c:a', 'copy');
-    }
-
-    const inputFile = file?.name || 'input.mp4';
-    return `ffmpeg -i "${inputFile}" ${args.join(' ')} output.mp4`;
+  const exportContext = {
+    fileName: file?.name,
+    height,
+    transform: mainStore.transform,
+    videoDuration: video.duration,
+    videoHeight: video.videoHeight,
+    videoWidth: video.videoWidth,
+    width,
+    x,
+    y,
   };
 
-  const copyToClipboard = async () => {
+  const mp4Export = buildExportConfig('mp4', exportContext);
+  const gifExport = buildExportConfig('gif', exportContext);
+  const activeExport = outputFormat === 'gif' ? gifExport : mp4Export;
+
+  const copyToClipboard = async (format: ExportFormat) => {
+    const exportConfig = format === 'gif' ? gifExport : mp4Export;
+
     try {
-      await navigator.clipboard.writeText(generateFfmpegCommand());
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch (err) {
-      console.error('Failed to copy:', err);
+      await navigator.clipboard.writeText(exportConfig.command);
+      setCopiedFormat(format);
+      setTimeout(() => setCopiedFormat(undefined), 2000);
+    } catch (error) {
+      console.error('Failed to copy:', error);
     }
   };
 
-  const crop = async () => {
-    runInAction(() => {
-      mainStore.clearOutput();
+  const runExport = async (format: ExportFormat) => {
+    const exportConfig = format === 'gif' ? gifExport : mp4Export;
+
+    setPendingFormat(format);
+    mainStore.clearOutput();
+
+    const newFile = await ffmpeg.exec(mainStore.file!, exportConfig.args, {
+      mimeType: exportConfig.mimeType,
+      outputName: exportConfig.outputName,
     });
 
-    const args: string[] = [];
-    const filters: string[] = [];
-
-    const { flipH, flipV, area, time, mute } = mainStore.transform;
-
-    if (flipH) {
-      filters.push('hflip');
-    }
-
-    if (flipV) {
-      filters.push('vflip');
-    }
-
-    if (scale !== 1) {
-      filters.push(
-        `scale=${Math.trunc((video.videoWidth * scale) / 2) * 2}:${
-          Math.trunc((video.videoHeight * scale) / 2) * 2
-        }`,
-      );
-    }
-
-    if (
-      area &&
-      (area[0] !== 0 || area[1] !== 0 || area[2] !== 1 || area[3] !== 1)
-    ) {
-      filters.push(`crop=${width}:${height}:${x}:${y}`);
-    }
-
-    // Add filters
-    if (filters.length > 0) {
-      args.push('-vf', filters.join(', '));
-    }
-
-    if (time) {
-      let start = 0;
-      if (time[0] > 0) {
-        start = time[0];
-        args.push('-ss', `${start}`);
-      }
-
-      if (time[1] < video.duration) {
-        args.push('-t', `${time[1] - start}`);
-      }
-    }
-
-    const { reEncode = true } = mainStore.transform;
-
-    if (reEncode) {
-      args.push('-c:v', 'libx264');
-      args.push('-preset', 'veryfast');
-    } else {
-      args.push('-c:v', 'copy');
-    }
-
-    if (mute) {
-      args.push('-an');
-    } else {
-      args.push('-c:a', 'copy');
-    }
-
-    const newFile = await ffmpeg.exec(mainStore.file!, args);
     runInAction(() => {
-      mainStore.setOutputFile(newFile);
+      mainStore.setOutputFile(newFile, format);
     });
   };
 
-  // Show ffmpeg command for large files
+  const renderCommandBox = (format: ExportFormat) => {
+    const exportConfig = format === 'gif' ? gifExport : mp4Export;
+    const copied = copiedFormat === format;
+
+    return (
+      <div className={styles.commandSection}>
+        <h4>{format === 'gif' ? mainStore.t('exportGif') : mainStore.t('exportMp4')}</h4>
+        {format === 'gif' && <p>{mainStore.t('gifOptimizedHint')}</p>}
+        <div className={styles.commandBox}>
+          <pre>{exportConfig.command}</pre>
+          <Button
+            className={styles.copyButton}
+            compact
+            onClick={() => {
+              void copyToClipboard(format);
+            }}
+            title={copied ? mainStore.t('copiedCommand') : mainStore.t('copyCommand')}
+            variant="secondary"
+            type="button"
+          >
+            {copied ? <BsClipboardCheck /> : <BsClipboard />}
+          </Button>
+        </div>
+      </div>
+    );
+  };
+
+  const renderSettings = () => (
+    <div className={styles.settings}>
+      <div>
+        {mainStore.t('resolution')}: {width}px x {height}px
+      </div>
+      <div>
+        {mainStore.t('scale')}: {Math.round(scale * 100) / 100}
+        <Slider
+          max={1}
+          min={0.1}
+          onChange={value => {
+            runInAction(() => {
+              mainStore.transform.scale = value;
+            });
+          }}
+          value={scale}
+        />
+      </div>
+      <div>
+        <label>
+          <input
+            checked={mainStore.transform.reEncode ?? true}
+            onChange={event => {
+              runInAction(() => {
+                mainStore.transform.reEncode = event.target.checked;
+              });
+            }}
+            type="checkbox"
+          />
+          <span>{mainStore.t('reEncodeVideo')}</span>
+        </label>
+      </div>
+      <div className={styles.hint}>{mainStore.t('gifOptimizedHint')}</div>
+    </div>
+  );
+
   if (isLargeFile) {
     return (
       <div className={styles.step}>
         <div className={styles.actions}>
-          <button
-            className={styles.secondaryButton}
+          <Button
             onClick={() => {
               mainStore.goToEditor();
             }}
+            variant="secondary"
             type="button"
           >
             <BsArrowLeft />
-            <span>กลับไปแก้ไข</span>
-          </button>
+            <span>{mainStore.t('backToEdit')}</span>
+          </Button>
         </div>
-        <div className={styles.settings}>
-          <div>
-            ความละเอียด: {width}px x {height}px
-          </div>
-          <div>
-            ขนาด: {Math.round(scale * 100) / 100}
-            <Slider
-              min={0.1}
-              max={1}
-              value={scale}
-              onChange={value => {
-                runInAction(() => {
-                  mainStore.transform.scale = value;
-                });
-              }}
-            />
-          </div>
-          <div>
-            <label>
-              <input
-                type="checkbox"
-                checked={mainStore.transform.reEncode ?? true}
-                onChange={e => {
-                  runInAction(() => {
-                    mainStore.transform.reEncode = e.target.checked;
-                  });
-                }}
-              />
-              <span>
-                {' '}
-                เข้ารหัสวิดีโอใหม่ (libx264) - ยกเลิกเพื่อคัดลอก codec (เร็วกว่า
-                ไฟล์ใหญ่กว่า)
-              </span>
-            </label>
-          </div>
-        </div>
+        {renderSettings()}
         <div className={styles.largeFileWarning}>
-          <h3>⚠️ ไฟล์ใหญ่เกินไป</h3>
+          <h3>{mainStore.t('largeFileTitle')}</h3>
           <p>
-            ไฟล์ของคุณมีขนาด <strong>{fileSizeGB.toFixed(2)} GB</strong>{' '}
-            เกินกว่าขีดจำกัด 2 GB
+            {mainStore.t('largeFileDescription', {
+              size: fileSizeGB.toFixed(2),
+            })}
           </p>
-          <p>
-            Chrome ไม่สามารถประมวลผลไฟล์ขนาดใหญ่ในหน่วยความจำได้
-            เนื่องจากข้อจำกัดของ WebAssembly
-          </p>
-
-          <div className={styles.commandSection}>
-            <h4>วิธีแก้ไข: ใช้ FFmpeg ผ่าน Terminal</h4>
-            <p>คัดลอกและรันคำสั่งนี้ใน terminal ของคุณ:</p>
-
-            <div className={styles.commandBox}>
-              <pre>{generateFfmpegCommand()}</pre>
-              <button
-                onClick={copyToClipboard}
-                className={styles.copyButton}
-                title="Copy to clipboard"
-              >
-                {copied ? <BsClipboardCheck /> : <BsClipboard />}
-              </button>
-            </div>
-          </div>
+          <p>{mainStore.t('largeFileWasm')}</p>
 
           <div className={styles.instructions}>
-            <h4>วิธีการ:</h4>
+            <h4>{mainStore.t('largeFileTerminalTitle')}</h4>
+            <p>{mainStore.t('largeFileTerminalHint')}</p>
+          </div>
+
+          {renderCommandBox('mp4')}
+          {renderCommandBox('gif')}
+
+          <div className={styles.instructions}>
+            <h4>{mainStore.t('howTo')}</h4>
             <ol>
               <li>
-                ติดตั้ง FFmpeg หากจำเป็น:{' '}
+                {mainStore.t('installFfmpeg')}{' '}
                 <a
                   href="https://ffmpeg.org/download.html"
-                  target="_blank"
                   rel="noopener noreferrer"
+                  target="_blank"
                 >
                   ffmpeg.org/download.html
                 </a>
               </li>
-              <li>เปิด Terminal (Mac/Linux) หรือ Command Prompt (Windows)</li>
-              <li>ไปที่โฟลเดอร์ของไฟล์วิดีโอ</li>
-              <li>วางคำสั่งและกด Enter</li>
-              <li>รอจนการประมวลผลเสร็จสิ้น ไฟล์ output.mp4 จะถูกสร้างขึ้น</li>
+              <li>{mainStore.t('openTerminal')}</li>
+              <li>{mainStore.t('terminalGoToFolder')}</li>
+              <li>{mainStore.t('pasteCommand')}</li>
+              <li>{mainStore.t('waitForCompletion')}</li>
             </ol>
           </div>
         </div>
@@ -301,94 +219,96 @@ export const Render: React.FC = observer(() => {
       {ffmpeg.running ? (
         <>
           <div className={styles.actions}>
-            <button onClick={() => ffmpeg.cancel()}>
-              <span>ยกเลิก</span>
-            </button>
+            <Button
+              onClick={() => {
+                ffmpeg.cancel();
+              }}
+              variant="secondary"
+              type="button"
+            >
+              <span>{mainStore.t('cancel')}</span>
+            </Button>
           </div>
           <div className={styles.info}>
-            <span>กำลังประมวลผล</span>
+            <span>
+              {pendingFormat === 'gif'
+                ? mainStore.t('processingGif')
+                : mainStore.t('processing')}
+            </span>
             <progress value={ffmpeg.execProgress} max={1} />
             <pre>{ffmpeg.output}</pre>
           </div>
         </>
       ) : (
         <>
-          {!outputUrl && (
-            <div className={styles.settings}>
-              <div>
-                ความละเอียด: {width}px x {height}px
-              </div>
-              <div>
-                ขนาด: {Math.round(scale * 100) / 100}
-                <Slider
-                  min={0.1}
-                  max={1}
-                  value={scale}
-                  onChange={value => {
-                    runInAction(() => {
-                      mainStore.transform.scale = value;
-                    });
-                  }}
-                />
-              </div>
-              <div>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={mainStore.transform.reEncode ?? true}
-                    onChange={e => {
-                      runInAction(() => {
-                        mainStore.transform.reEncode = e.target.checked;
-                      });
-                    }}
-                  />
-                  <span>
-                    {' '}
-                    เข้ารหัสวิดีโอใหม่ (libx264) - ยกเลิกเพื่อคัดลอก codec
-                    (เร็วกว่า ไฟล์ใหญ่กว่า)
-                  </span>
-                </label>
-              </div>
-            </div>
-          )}
+          {!outputUrl && renderSettings()}
           <div className={styles.actions}>
-            <button
-              className={styles.secondaryButton}
+            <Button
               onClick={() => {
                 mainStore.goToEditor();
               }}
+              variant="secondary"
               type="button"
             >
               <BsArrowLeft />
-              <span>กลับไปแก้ไข</span>
-            </button>
-            <button onClick={crop} type="button">
-              <span>ส่งออก MP4</span>
-            </button>
+              <span>{mainStore.t('backToEdit')}</span>
+            </Button>
+            <Button
+              onClick={() => {
+                void runExport('mp4');
+              }}
+              type="button"
+            >
+              <span>{mainStore.t('exportMp4')}</span>
+            </Button>
+            <Button
+              onClick={() => {
+                void runExport('gif');
+              }}
+              variant="secondary"
+              type="button"
+            >
+              <span>{mainStore.t('exportGif')}</span>
+            </Button>
             {outputUrl && (
               <a
-                href={outputUrl}
-                download="cropped.mp4"
                 className={clsx('button', styles.download)}
+                download={activeExport.downloadName}
+                href={outputUrl}
               >
                 <BsDownload />
-                <span>ดาวน์โหลด</span>
+                <span>{mainStore.t('download')}</span>
               </a>
             )}
           </div>
         </>
       )}
+
       {outputUrl && !ffmpeg.running && (
         <div>
-          <video src={outputUrl} controls />
+          {outputFormat === 'gif' ? (
+            <img
+              alt={mainStore.t('exportGif')}
+              className={styles.previewImage}
+              src={outputUrl}
+            />
+          ) : (
+            <video controls src={outputUrl} />
+          )}
         </div>
       )}
 
       {!!ffmpeg.log && (
         <div className={styles.info}>
-          <button onClick={() => setLogVisible(value => !value)}>
-            {logVisible ? 'ซ่อน log' : 'แสดง log'}
-          </button>
+          <Button
+            onClick={() => {
+              setLogVisible(value => !value);
+            }}
+            variant="secondary"
+            type="button"
+          >
+            {logVisible ? mainStore.t('hideLog') : mainStore.t('showLog')}
+          </Button>
           {logVisible && <pre>{ffmpeg.log}</pre>}
         </div>
       )}

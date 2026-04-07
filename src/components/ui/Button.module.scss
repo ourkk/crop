@@ -1,0 +1,36 @@
+.button {
+  margin: 0;
+  gap: 0.45rem;
+  min-height: 2.4rem;
+  height: 2.4rem;
+  padding: 0 1rem;
+  border-radius: 0;
+  box-shadow: none;
+
+  &:hover {
+    transform: none;
+    box-shadow: none;
+  }
+}
+
+.secondary {
+  background: #121821;
+  border-color: #2a3644;
+  color: #e7edf3;
+
+  &:hover {
+    background: #19212c;
+  }
+}
+
+.accent {
+  background: #0f5bd8;
+  border-color: #0f5bd8;
+  color: white;
+}
+
+.compact {
+  min-height: 2.2rem;
+  height: 2.2rem;
+  padding: 0 0.85rem;
+}

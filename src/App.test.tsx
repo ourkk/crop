@@ -6,7 +6,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const { mockStore } = vi.hoisted(() => ({
   mockStore: {
     hydrated: true,
+    language: 'en',
+    setLanguage: vi.fn(),
     step: 2,
+    t: (key: string) =>
+      (
+        {
+          appLanguage: 'Language',
+          languageEnglish: 'English',
+          languageThai: 'Thai',
+          restoringLatestWork: 'Restoring your last session...',
+        } as Record<string, string>
+      )[key] ?? key,
   },
 }));
 
@@ -47,6 +58,7 @@ function renderApp() {
 
 beforeEach(() => {
   mockStore.hydrated = true;
+  mockStore.language = 'en';
   mockStore.step = 2;
 });
 
@@ -97,7 +109,39 @@ describe('App', () => {
 
     const { container, root } = renderApp();
 
-    expect(container.textContent).toContain('กำลังกู้คืนงานล่าสุด...');
+    expect(container.textContent).toContain('Restoring your last session...');
+
+    act(() => {
+      root.unmount();
+    });
+  });
+
+  it('updates the language through the global selector', () => {
+    const { container, root } = renderApp();
+    const languageSelect = container.querySelector(
+      'select[aria-label="Language"]',
+    ) as HTMLSelectElement | null;
+
+    expect(languageSelect).not.toBeNull();
+
+    act(() => {
+      languageSelect!.value = 'th';
+      languageSelect!.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+
+    expect(mockStore.setLanguage).toHaveBeenCalledWith('th');
+
+    act(() => {
+      root.unmount();
+    });
+  });
+
+  it('does not render the global language selector on the editor screen', () => {
+    mockStore.step = 1;
+
+    const { container, root } = renderApp();
+
+    expect(container.querySelector('select[aria-label="Language"]')).toBeNull();
 
     act(() => {
       root.unmount();

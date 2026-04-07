@@ -1,4 +1,4 @@
-import React, { act } from 'react';
+import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -112,7 +112,7 @@ beforeEach(() => {
     scale: vi.fn(),
     drawImage: vi.fn(),
     filter: 'none',
-  })) as typeof HTMLCanvasElement.prototype.getContext;
+  })) as unknown as typeof HTMLCanvasElement.prototype.getContext;
 
   vi.stubGlobal('ResizeObserver', ResizeObserverMock);
   vi.stubGlobal(
@@ -177,3 +177,4 @@ describe('VideoCrop', () => {
     view.unmount();
   });
 });
+

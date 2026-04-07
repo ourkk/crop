@@ -3,6 +3,7 @@ import { observer } from 'mobx-react-lite';
 import { runInAction } from 'mobx';
 
 import styles from './PrepareProgress.module.scss';
+import { Button } from './ui/Button';
 import { mainStore } from '../stores/main';
 
 export const PrepareProgress: React.FC = observer(() => {
@@ -16,7 +17,8 @@ export const PrepareProgress: React.FC = observer(() => {
     return (
       <div className={styles.progress}>
         <div className={styles.actions}>
-          <button
+          <Button
+            variant="secondary"
             onClick={() => {
               runInAction(() => {
                 ffmpeg.onLoadCallback = undefined;
@@ -24,11 +26,11 @@ export const PrepareProgress: React.FC = observer(() => {
               });
             }}
           >
-            <span>ยกเลิก</span>
-          </button>
+            <span>{mainStore.t('cancel')}</span>
+          </Button>
         </div>
         <div className={styles.info}>
-          <span>กำลังเตรียมพรีวิววิดีโอ - โหลด FFMpeg</span>
+          <span>{mainStore.t('preparingPreviewLoad')}</span>
           <progress value={ffmpeg.loadProgress} max={1} />
         </div>
       </div>
@@ -39,7 +41,8 @@ export const PrepareProgress: React.FC = observer(() => {
     return (
       <div className={styles.progress}>
         <div className={styles.actions}>
-          <button
+          <Button
+            variant="secondary"
             onClick={() => {
               runInAction(() => {
                 ffmpeg.cancel();
@@ -47,11 +50,11 @@ export const PrepareProgress: React.FC = observer(() => {
               });
             }}
           >
-            <span>ยกเลิก</span>
-          </button>
+            <span>{mainStore.t('cancel')}</span>
+          </Button>
         </div>
         <div className={styles.info}>
-          <span>กำลังเตรียมพรีวิววิดีโอ - ประมวลผล</span>
+          <span>{mainStore.t('preparingPreviewProcess')}</span>
           <progress value={ffmpeg.execProgress} max={1} />
           <pre>{ffmpeg.output}</pre>
         </div>
@@ -59,5 +62,5 @@ export const PrepareProgress: React.FC = observer(() => {
     );
   }
 
-  return <div className={styles.loading}>กำลังโหลด...</div>;
+  return <div className={styles.loading}>{mainStore.t('loading')}</div>;
 });

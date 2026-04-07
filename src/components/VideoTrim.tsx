@@ -7,6 +7,11 @@ import { clamp, humanTime } from '../helpers';
 import { Time } from '../types';
 
 interface VideoTrimProps {
+  labels: {
+    duration: string;
+    help: string;
+    trim: string;
+  };
   onChange: (time: Time) => void;
   time?: Time;
   toolbarControls?: React.ReactNode;
@@ -51,6 +56,7 @@ function formatZoom(zoom: number) {
 }
 
 export const VideoTrim: React.FC<VideoTrimProps> = ({
+  labels,
   onChange,
   toolbarControls,
   video,
@@ -318,7 +324,9 @@ export const VideoTrim: React.FC<VideoTrimProps> = ({
         <div className={styles.summary}>
           <span>{humanTime(time[0])}</span>
           <span>{humanTime(time[1])}</span>
-          <span>ยาว {humanTime(time[1] - time[0])}</span>
+          <span>
+            {labels.duration} {humanTime(time[1] - time[0])}
+          </span>
         </div>
         <div
           className={styles.toolbarActions}
@@ -338,9 +346,7 @@ export const VideoTrim: React.FC<VideoTrimProps> = ({
         </div>
       </div>
 
-      <div className={styles.helpText}>
-        Scroll เพื่อ zoom และ drag พื้นที่ว่างเพื่อเลื่อน timeline
-      </div>
+      <div className={styles.helpText}>{labels.help}</div>
 
       <div
         className={styles.timeline}
@@ -390,7 +396,7 @@ export const VideoTrim: React.FC<VideoTrimProps> = ({
               })}
             >
               <div className={styles.rangeInner}>
-                <div className={styles.rangeTitle}>Trim</div>
+                <div className={styles.rangeTitle}>{labels.trim}</div>
                 <div className={styles.rangeDuration}>
                   {humanTime(time[1] - time[0])}
                 </div>

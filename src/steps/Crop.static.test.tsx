@@ -19,6 +19,32 @@ const { mockStore } = vi.hoisted(() => {
 
   return {
     mockStore: {
+      language: 'en',
+      t: (key: string) =>
+        (
+          {
+            appLanguage: 'Language',
+            back: 'Back',
+            duration: 'Length',
+            editor: 'Editor',
+            editorHint: 'Review the crop, then submit when ready',
+            flipH: 'Flip H',
+            flipV: 'Flip V',
+            languageEnglish: 'English',
+            languageThai: 'Thai',
+            mute: 'Mute',
+            noVideoSelected: 'No video selected',
+            pause: 'Pause',
+            play: 'Play',
+            ratio: 'Ratio',
+            ratioFree: 'Free',
+            reset: 'Reset',
+            submit: 'Submit',
+            trim: 'Trim',
+            trimHelp: 'Scroll to zoom',
+            unmute: 'Unmute',
+          } as Record<string, string>
+        )[key] ?? key,
       video,
       step: 1,
       transform: { mute: false },
@@ -63,6 +89,7 @@ vi.mock('react-icons/bs', () => {
   };
 });
 
+import uiSelectStyles from '../components/ui/Select.module.scss';
 import styles from './Crop.module.scss';
 import { Crop } from './Crop';
 
@@ -83,18 +110,19 @@ describe('Crop static layout', () => {
     ) as HTMLSelectElement | null;
 
     expect(select).not.toBeNull();
-    expect(select?.className).toContain(styles.ratioSelect);
+    expect(select?.className).toContain(uiSelectStyles.select);
+    expect(select?.className).toContain(styles.toolbarSelectInput);
 
     container.remove();
   });
 
   it('defines dark theme colors for the ratio dropdown', () => {
     const source = fs.readFileSync(
-      path.resolve('src/steps/Crop.module.scss'),
+      path.resolve('src/components/ui/Select.module.scss'),
       'utf8',
     );
 
-    expect(source).toContain('.ratioSelect');
+    expect(source).toContain('.select');
     expect(source).toContain('color-scheme: dark;');
     expect(source).toContain('color: #e7edf3;');
     expect(source).toContain('background: #121821;');
