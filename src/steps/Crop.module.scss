@@ -143,3 +143,14 @@
     justify-content: flex-start;
   }
 }
+.ratioSelect {
+  background: transparent;
+  color: #e7edf3;
+  color-scheme: dark;
+  font: inherit;
+
+  option {
+    background: #121821;
+    color: #e7edf3;
+  }
+}

@@ -1,9 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { usePointerDrag } from 'react-use-pointer-drag';
 
 import styles from './VideoCrop.module.scss';
 import { clamp } from '../helpers';
 import { Area, Ratio, VideoTransform } from '../types';
+import { getCropBoxRect, getFittedPreviewSize } from './videoCropLayout';
 
 const MIN_CROP_SIZE = 100;
 
@@ -36,12 +37,77 @@ export const VideoCrop: React.FC<VideoCropProps> = ({
 }) => {
   const { area = [0, 0, video.videoWidth, video.videoHeight] } = transform;
   const [ratio, setRatio] = useState<Ratio>();
+  const cropRef = useRef<HTMLDivElement>(null);
   const canvasPreviewRef = useRef<HTMLCanvasElement>(null);
   const transformRef = useRef(transform);
+  const [previewSize, setPreviewSize] = useState(() =>
+    getFittedPreviewSize(0, 0, video.videoWidth, video.videoHeight),
+  );
 
   useEffect(() => {
     transformRef.current = transform;
   }, [transform]);
+
+  useLayoutEffect(() => {
+    const element = cropRef.current;
+
+    if (!element) {
+      return;
+    }
+
+    const updatePreviewSize = (
+      width = element.clientWidth,
+      height = element.clientHeight,
+    ) => {
+      setPreviewSize(currentSize => {
+        const nextSize = getFittedPreviewSize(
+          width,
+          height,
+          video.videoWidth,
+          video.videoHeight,
+        );
+
+        if (
+          currentSize.width === nextSize.width &&
+          currentSize.height === nextSize.height
+        ) {
+          return currentSize;
+        }
+
+        return nextSize;
+      });
+    };
+
+    updatePreviewSize();
+
+    if (typeof ResizeObserver === 'undefined') {
+      const handleWindowResize = () => {
+        updatePreviewSize();
+      };
+
+      window.addEventListener('resize', handleWindowResize);
+
+      return () => {
+        window.removeEventListener('resize', handleWindowResize);
+      };
+    }
+
+    const observer = new ResizeObserver(entries => {
+      const entry = entries[0];
+
+      if (entry) {
+        updatePreviewSize(entry.contentRect.width, entry.contentRect.height);
+      } else {
+        updatePreviewSize();
+      }
+    });
+
+    observer.observe(element);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [video.videoHeight, video.videoWidth]);
 
   useEffect(() => {
     if (ratioName === 'free') {
@@ -236,24 +302,43 @@ export const VideoCrop: React.FC<VideoCropProps> = ({
 
   const cropWidth = Math.trunc(area[2] / 2) * 2;
   const cropHeight = Math.trunc(area[3] / 2) * 2;
+  const cropBox = getCropBoxRect(
+    area,
+    video.videoWidth,
+    video.videoHeight,
+    previewSize,
+  );
 
   return (
     <div className={styles.editor}>
-      <div className={styles.crop}>
-        <div className={styles.viewport}>
+      <div className={styles.crop} ref={cropRef}>
+        <div
+          className={styles.viewport}
+          data-testid="crop-viewport"
+          style={{
+            width: `${previewSize.width}px`,
+            height: `${previewSize.height}px`,
+          }}
+        >
           <canvas
             width={video.videoWidth}
             height={video.videoHeight}
             className={styles.videoPreview}
+            data-testid="preview-canvas"
             ref={canvasPreviewRef}
+            style={{
+              width: `${previewSize.width}px`,
+              height: `${previewSize.height}px`,
+            }}
           />
           <div
             className={styles.box}
+            data-testid="crop-box"
             style={{
-              left: `${(area[0] / video.videoWidth) * 100}%`,
-              top: `${(area[1] / video.videoHeight) * 100}%`,
-              width: `${(area[2] / video.videoWidth) * 100}%`,
-              height: `${(area[3] / video.videoHeight) * 100}%`,
+              left: `${cropBox.left}px`,
+              top: `${cropBox.top}px`,
+              width: `${cropBox.width}px`,
+              height: `${cropBox.height}px`,
             }}
           >
             <div className={styles.dimensions}>
@@ -304,13 +389,13 @@ export const VideoCrop: React.FC<VideoCropProps> = ({
                     dirX: direction.includes('e')
                       ? 1
                       : direction.includes('w')
-                      ? -1
-                      : 0,
+                        ? -1
+                        : 0,
                     dirY: direction.includes('s')
                       ? 1
                       : direction.includes('n')
-                      ? -1
-                      : 0,
+                        ? -1
+                        : 0,
                     area,
                   })}
                 />

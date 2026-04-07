@@ -78,6 +78,8 @@ export const Crop: React.FC = observer(() => {
               <label className={styles.selectControl}>
                 <span>Ratio</span>
                 <select
+                  className={styles.ratioSelect}
+                  data-testid="ratio-select"
                   value={ratioName}
                   onChange={event => {
                     setRatioName(event.target.value);
