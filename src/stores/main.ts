@@ -1,8 +1,27 @@
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { makeAutoObservable, reaction, runInAction } from 'mobx';
-import { get, set } from 'idb-keyval';
+import { del, get, set } from 'idb-keyval';
 
 import { VideoTransform } from '../types';
+
+type AppStep = 0 | 1 | 2;
+
+interface PersistedSession {
+  step: 1 | 2;
+  transform: VideoTransform;
+  version: 1;
+}
+
+interface LoadVideoOptions {
+  persistFile?: boolean;
+  targetStep?: 1 | 2;
+  transform?: VideoTransform;
+}
+
+interface MainStoreOptions {
+  autoLoadFfmpeg?: boolean;
+  autoRestore?: boolean;
+}
 
 const canUseMT =
   import.meta.env.VITE_ENABLE_MT === '1' && 'SharedArrayBuffer' in window;
@@ -10,6 +29,14 @@ const ffmpegVersion = '0.12.10';
 const ffmpegName = canUseMT ? 'core-mt' : 'core';
 const ffmpegWorker = canUseMT ? 'ffmpeg-core.worker.js' : undefined;
 const ffmpegBaseURL = `https://unpkg.com/@ffmpeg/${ffmpegName}@${ffmpegVersion}/dist/esm`;
+const SESSION_STORAGE_KEY = 'tool-crop:session';
+const SESSION_FILE_KEY = 'tool-crop:file';
+const SESSION_VERSION = 1;
+const isBrowser = typeof window !== 'undefined';
+const isTestEnvironment =
+  typeof globalThis === 'object' &&
+  !!(globalThis as { process?: { env?: Record<string, string | undefined> } })
+    .process?.env?.VITEST;
 
 async function retrieveBlob(
   url: string,
@@ -137,7 +164,9 @@ class FfmpegStore {
       await this.ffmpeg.exec(['-i', 'input', ...args, 'output.mp4']);
 
       const data = (await this.ffmpeg.readFile('output.mp4')) as Uint8Array;
-      return new File([new Uint8Array(data)], 'output.mp4', { type: 'video/mp4' });
+      return new File([new Uint8Array(data)], 'output.mp4', {
+        type: 'video/mp4',
+      });
     } finally {
       try {
         await this.ffmpeg.deleteFile('input');
@@ -165,41 +194,249 @@ class FfmpegStore {
 class MainStore {
   file: File | undefined = undefined;
   fileLoading = false;
+  hydrated = true;
   transform: VideoTransform = {};
 
   ffmpeg = new FfmpegStore();
 
-  step = 0;
+  step: AppStep = 0;
   video: HTMLVideoElement | undefined = undefined;
   outputUrl: string | undefined = undefined;
+  private inputUrl: string | undefined = undefined;
+  private pendingStep: 1 | 2 = 1;
 
-  constructor() {
+  constructor(options: MainStoreOptions = {}) {
+    const { autoLoadFfmpeg = true, autoRestore = true } = options;
     makeAutoObservable(this);
-    this.ffmpeg.load();
+
+    if (autoLoadFfmpeg) {
+      void this.ffmpeg.load();
+    }
 
     reaction(
       () => [this.step],
       () => this.video?.pause(),
     );
+
+    reaction(
+      () => [
+        this.file?.name,
+        this.file?.size,
+        this.file?.type,
+        this.fileLoading,
+        this.step,
+        JSON.stringify(this.transform),
+      ],
+      () => {
+        void this.persistSession();
+      },
+    );
+
+    if (autoRestore && isBrowser) {
+      const snapshot = this.readPersistedSession();
+
+      if (snapshot) {
+        this.hydrated = false;
+        void this.restoreSession(snapshot);
+      }
+    }
   }
 
-  reset() {
-    this.transform = {};
-    this.outputUrl = undefined;
+  private revokeInputUrl() {
+    if (this.inputUrl) {
+      URL.revokeObjectURL(this.inputUrl);
+      this.inputUrl = undefined;
+    }
+  }
+
+  private revokeOutputUrl() {
+    if (this.outputUrl) {
+      URL.revokeObjectURL(this.outputUrl);
+      this.outputUrl = undefined;
+    }
+  }
+
+  private readPersistedSession(): PersistedSession | undefined {
+    if (!isBrowser) {
+      return undefined;
+    }
+
+    const raw = window.localStorage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) {
+      return undefined;
+    }
+
+    try {
+      const parsed = JSON.parse(raw) as Partial<PersistedSession>;
+      const step = parsed.step === 2 ? 2 : parsed.step === 1 ? 1 : undefined;
+      const transform =
+        parsed.transform && typeof parsed.transform === 'object'
+          ? parsed.transform
+          : {};
+
+      if (parsed.version !== SESSION_VERSION || !step) {
+        return undefined;
+      }
+
+      return {
+        version: SESSION_VERSION,
+        step,
+        transform,
+      };
+    } catch {
+      return undefined;
+    }
+  }
+
+  private async persistSession() {
+    if (!isBrowser) {
+      return;
+    }
+
+    if (!this.file) {
+      window.localStorage.removeItem(SESSION_STORAGE_KEY);
+      return;
+    }
+
+    const step: 1 | 2 = this.step === 2 ? 2 : 1;
+    const transform = JSON.parse(
+      JSON.stringify(this.transform),
+    ) as VideoTransform;
+
+    window.localStorage.setItem(
+      SESSION_STORAGE_KEY,
+      JSON.stringify({
+        version: SESSION_VERSION,
+        step,
+        transform,
+      } satisfies PersistedSession),
+    );
+  }
+
+  private async persistFile(file: File) {
+    try {
+      await set(SESSION_FILE_KEY, file);
+    } catch (error) {
+      console.error('Unable to persist file', error);
+    }
+  }
+
+  private async clearPersistedSession() {
+    if (!isBrowser) {
+      return;
+    }
+
+    window.localStorage.removeItem(SESSION_STORAGE_KEY);
+
+    try {
+      await del(SESSION_FILE_KEY);
+    } catch (error) {
+      console.error('Unable to clear persisted file', error);
+    }
+  }
+
+  async restoreSession(snapshot = this.readPersistedSession()) {
+    if (!snapshot) {
+      runInAction(() => {
+        this.hydrated = true;
+      });
+      return;
+    }
+
+    try {
+      const file = await get<File>(SESSION_FILE_KEY);
+
+      if (!file) {
+        await this.clearPersistedSession();
+
+        runInAction(() => {
+          this.hydrated = true;
+        });
+        return;
+      }
+
+      await this.loadVideo(file, {
+        persistFile: false,
+        targetStep: snapshot.step,
+        transform: snapshot.transform,
+      });
+    } catch (error) {
+      console.error('Unable to restore previous session', error);
+      await this.clearPersistedSession();
+
+      runInAction(() => {
+        this.hydrated = true;
+      });
+    }
+  }
+
+  reset(transform: VideoTransform = {}) {
+    this.transform = { ...transform };
+    this.revokeOutputUrl();
 
     if (this.video) {
       this.video.pause();
       this.video.currentTime = 0.1;
+      this.video.muted = !!transform.mute;
     }
   }
 
-  async loadVideo(file: File) {
+  goToEditor() {
+    if (!this.video) {
+      return;
+    }
+
+    this.video.pause();
+    this.step = 1;
+  }
+
+  goToExport() {
+    if (!this.video) {
+      return;
+    }
+
+    this.video.pause();
+    this.step = 2;
+  }
+
+  async selectNewFile() {
+    this.video?.pause();
+    this.video = undefined;
+    this.file = undefined;
+    this.fileLoading = false;
+    this.step = 0;
+    this.transform = {};
+    this.hydrated = true;
+    this.ffmpeg.onLoadCallback = undefined;
+    this.revokeInputUrl();
+    this.revokeOutputUrl();
+    await this.clearPersistedSession();
+  }
+
+  setOutputFile(file: File) {
+    this.revokeOutputUrl();
+    this.outputUrl = URL.createObjectURL(file);
+  }
+
+  clearOutput() {
+    this.revokeOutputUrl();
+  }
+
+  async loadVideo(file: File, options: LoadVideoOptions = {}) {
+    const { persistFile = true, targetStep = 1, transform = {} } = options;
+
     this.video?.pause();
     this.video = undefined;
     this.file = file;
     this.fileLoading = true;
+    this.pendingStep = targetStep;
     this.ffmpeg.onLoadCallback = undefined;
-    this.reset();
+    this.reset(transform);
+    this.revokeInputUrl();
+
+    if (persistFile) {
+      void this.persistFile(file);
+    }
 
     const video = document.createElement('video');
     if (!video.canPlayType(file.type)) {
@@ -211,16 +448,17 @@ class MainStore {
           'copy',
         ]);
         if (newFile) {
-          this.loadVideo(newFile);
+          void this.loadVideo(newFile, options);
         } else {
           // TODO: Error handling.
           runInAction(() => {
             this.fileLoading = false;
+            this.hydrated = true;
           });
         }
       };
       if (this.ffmpeg.loaded) {
-        remux();
+        void remux();
       } else {
         this.ffmpeg.onLoadCallback = remux;
       }
@@ -237,14 +475,18 @@ class MainStore {
     video.addEventListener('loadedmetadata', () => {
       runInAction(() => {
         video.currentTime = 0.01;
+        video.muted = !!this.transform.mute;
         this.video = video;
       });
     });
 
     video.addEventListener('canplay', () => {
       if (this.fileLoading) {
-        this.fileLoading = false;
-        this.step = 1;
+        runInAction(() => {
+          this.fileLoading = false;
+          this.step = this.pendingStep;
+          this.hydrated = true;
+        });
       }
     });
 
@@ -264,8 +506,14 @@ class MainStore {
       }
     });
 
-    video.src = URL.createObjectURL(file);
+    this.inputUrl = URL.createObjectURL(file);
+    video.src = this.inputUrl;
   }
 }
 
-export const mainStore = new MainStore();
+export { SESSION_STORAGE_KEY, SESSION_FILE_KEY, MainStore };
+
+export const mainStore = new MainStore({
+  autoLoadFfmpeg: !isTestEnvironment,
+  autoRestore: !isTestEnvironment,
+});

@@ -60,6 +60,14 @@
   align-items: stretch;
 }
 
+.timelineTools {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: flex-end;
+}
+
 .toolButton,
 .submitButton {
   margin: 0;
@@ -140,6 +148,10 @@
   }
 
   .controls {
+    justify-content: flex-start;
+  }
+
+  .timelineTools {
     justify-content: flex-start;
   }
 }

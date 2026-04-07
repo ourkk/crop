@@ -9,6 +9,7 @@ import { Time } from '../types';
 interface VideoTrimProps {
   onChange: (time: Time) => void;
   time?: Time;
+  toolbarControls?: React.ReactNode;
   video: HTMLVideoElement;
 }
 
@@ -51,6 +52,7 @@ function formatZoom(zoom: number) {
 
 export const VideoTrim: React.FC<VideoTrimProps> = ({
   onChange,
+  toolbarControls,
   video,
   time = [0, video.duration],
 }) => {
@@ -302,14 +304,19 @@ export const VideoTrim: React.FC<VideoTrimProps> = ({
           <span>{humanTime(time[1])}</span>
           <span>ยาว {humanTime(time[1] - time[0])}</span>
         </div>
-        <button
-          className={styles.resetButton}
-          disabled={zoom === 1}
-          onClick={resetZoom}
-          type="button"
-        >
-          {formatZoom(zoom)}
-        </button>
+        <div className={styles.toolbarActions} data-testid="trim-toolbar-actions">
+          <button
+            className={styles.resetButton}
+            disabled={zoom === 1}
+            onClick={resetZoom}
+            type="button"
+          >
+            {formatZoom(zoom)}
+          </button>
+          {toolbarControls && (
+            <div className={styles.toolbarControls}>{toolbarControls}</div>
+          )}
+        </div>
       </div>
 
       <div className={styles.helpText}>

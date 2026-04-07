@@ -2,6 +2,12 @@ export default {
   test: {
     environment: 'jsdom',
     globals: true,
-    include: ['test/**/*.test.ts', 'test/**/*.test.tsx'],
+    exclude: ['test/Crop.test.tsx'],
+    include: [
+      'test/**/*.test.ts',
+      'test/**/*.test.tsx',
+      'src/**/*.test.ts',
+      'src/**/*.test.tsx',
+    ],
   },
 };

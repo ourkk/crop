@@ -1,7 +1,12 @@
 import React, { useState } from 'react';
 import clsx from 'clsx';
 import { observer } from 'mobx-react-lite';
-import { BsDownload, BsClipboard, BsClipboardCheck } from 'react-icons/bs';
+import {
+  BsArrowLeft,
+  BsClipboard,
+  BsClipboardCheck,
+  BsDownload,
+} from 'react-icons/bs';
 import { runInAction } from 'mobx';
 
 import styles from './Render.module.scss';
@@ -89,7 +94,7 @@ export const Render: React.FC = observer(() => {
     }
 
     const { reEncode = true } = mainStore.transform;
-    
+
     if (reEncode) {
       args.push('-c:v', 'libx264');
       args.push('-preset', 'veryfast');
@@ -119,7 +124,7 @@ export const Render: React.FC = observer(() => {
 
   const crop = async () => {
     runInAction(() => {
-      mainStore.outputUrl = undefined;
+      mainStore.clearOutput();
     });
 
     const args: string[] = [];
@@ -168,7 +173,7 @@ export const Render: React.FC = observer(() => {
     }
 
     const { reEncode = true } = mainStore.transform;
-    
+
     if (reEncode) {
       args.push('-c:v', 'libx264');
       args.push('-preset', 'veryfast');
@@ -184,7 +189,7 @@ export const Render: React.FC = observer(() => {
 
     const newFile = await ffmpeg.exec(mainStore.file!, args);
     runInAction(() => {
-      mainStore.outputUrl = URL.createObjectURL(newFile);
+      mainStore.setOutputFile(newFile);
     });
   };
 
@@ -192,6 +197,18 @@ export const Render: React.FC = observer(() => {
   if (isLargeFile) {
     return (
       <div className={styles.step}>
+        <div className={styles.actions}>
+          <button
+            className={styles.secondaryButton}
+            onClick={() => {
+              mainStore.goToEditor();
+            }}
+            type="button"
+          >
+            <BsArrowLeft />
+            <span>กลับไปแก้ไข</span>
+          </button>
+        </div>
         <div className={styles.settings}>
           <div>
             ความละเอียด: {width}px x {height}px
@@ -220,26 +237,32 @@ export const Render: React.FC = observer(() => {
                   });
                 }}
               />
-              <span> เข้ารหัสวิดีโอใหม่ (libx264) - ยกเลิกเพื่อคัดลอก codec (เร็วกว่า ไฟล์ใหญ่กว่า)</span>
+              <span>
+                {' '}
+                เข้ารหัสวิดีโอใหม่ (libx264) - ยกเลิกเพื่อคัดลอก codec (เร็วกว่า
+                ไฟล์ใหญ่กว่า)
+              </span>
             </label>
           </div>
         </div>
         <div className={styles.largeFileWarning}>
           <h3>⚠️ ไฟล์ใหญ่เกินไป</h3>
           <p>
-            ไฟล์ของคุณมีขนาด <strong>{fileSizeGB.toFixed(2)} GB</strong> เกินกว่าขีดจำกัด 2 GB
+            ไฟล์ของคุณมีขนาด <strong>{fileSizeGB.toFixed(2)} GB</strong>{' '}
+            เกินกว่าขีดจำกัด 2 GB
           </p>
           <p>
-            Chrome ไม่สามารถประมวลผลไฟล์ขนาดใหญ่ในหน่วยความจำได้ เนื่องจากข้อจำกัดของ WebAssembly
+            Chrome ไม่สามารถประมวลผลไฟล์ขนาดใหญ่ในหน่วยความจำได้
+            เนื่องจากข้อจำกัดของ WebAssembly
           </p>
-          
+
           <div className={styles.commandSection}>
             <h4>วิธีแก้ไข: ใช้ FFmpeg ผ่าน Terminal</h4>
             <p>คัดลอกและรันคำสั่งนี้ใน terminal ของคุณ:</p>
-            
+
             <div className={styles.commandBox}>
               <pre>{generateFfmpegCommand()}</pre>
-              <button 
+              <button
                 onClick={copyToClipboard}
                 className={styles.copyButton}
                 title="Copy to clipboard"
@@ -252,7 +275,16 @@ export const Render: React.FC = observer(() => {
           <div className={styles.instructions}>
             <h4>วิธีการ:</h4>
             <ol>
-              <li>ติดตั้ง FFmpeg หากจำเป็น: <a href="https://ffmpeg.org/download.html" target="_blank" rel="noopener noreferrer">ffmpeg.org/download.html</a></li>
+              <li>
+                ติดตั้ง FFmpeg หากจำเป็น:{' '}
+                <a
+                  href="https://ffmpeg.org/download.html"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  ffmpeg.org/download.html
+                </a>
+              </li>
               <li>เปิด Terminal (Mac/Linux) หรือ Command Prompt (Windows)</li>
               <li>ไปที่โฟลเดอร์ของไฟล์วิดีโอ</li>
               <li>วางคำสั่งและกด Enter</li>
@@ -281,41 +313,56 @@ export const Render: React.FC = observer(() => {
         </>
       ) : (
         <>
-          {!outputUrl && (<div className={styles.settings}>
-            <div>
-              ความละเอียด: {width}px x {height}px
-            </div>
-            <div>
-              ขนาด: {Math.round(scale * 100) / 100}
-              <Slider
-                min={0.1}
-                max={1}
-                value={scale}
-                onChange={value => {
-                  runInAction(() => {
-                    mainStore.transform.scale = value;
-                  });
-                }}
-              />
-            </div>
-            <div>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={mainStore.transform.reEncode ?? true}
-                  onChange={e => {
+          {!outputUrl && (
+            <div className={styles.settings}>
+              <div>
+                ความละเอียด: {width}px x {height}px
+              </div>
+              <div>
+                ขนาด: {Math.round(scale * 100) / 100}
+                <Slider
+                  min={0.1}
+                  max={1}
+                  value={scale}
+                  onChange={value => {
                     runInAction(() => {
-                      mainStore.transform.reEncode = e.target.checked;
+                      mainStore.transform.scale = value;
                     });
                   }}
                 />
-                <span> เข้ารหัสวิดีโอใหม่ (libx264) - ยกเลิกเพื่อคัดลอก codec (เร็วกว่า ไฟล์ใหญ่กว่า)</span>
-              </label>
+              </div>
+              <div>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={mainStore.transform.reEncode ?? true}
+                    onChange={e => {
+                      runInAction(() => {
+                        mainStore.transform.reEncode = e.target.checked;
+                      });
+                    }}
+                  />
+                  <span>
+                    {' '}
+                    เข้ารหัสวิดีโอใหม่ (libx264) - ยกเลิกเพื่อคัดลอก codec
+                    (เร็วกว่า ไฟล์ใหญ่กว่า)
+                  </span>
+                </label>
+              </div>
             </div>
-          </div>
           )}
           <div className={styles.actions}>
-            <button onClick={crop}>
+            <button
+              className={styles.secondaryButton}
+              onClick={() => {
+                mainStore.goToEditor();
+              }}
+              type="button"
+            >
+              <BsArrowLeft />
+              <span>กลับไปแก้ไข</span>
+            </button>
+            <button onClick={crop} type="button">
               <span>ส่งออก MP4</span>
             </button>
             {outputUrl && (

@@ -48,6 +48,16 @@
   margin-bottom: 0.75rem;
 }
 
+.secondaryButton {
+  background: #121821;
+  border-color: #2a3644;
+  color: var(--color-fg);
+
+  &:hover {
+    background: #19212c;
+  }
+}
+
 .info {
   color: var(--color-fg-soft);
 }
