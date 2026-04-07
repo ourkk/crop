@@ -1,4 +1,4 @@
-# ourkk.com/crop
+# crop
 
 Crop and trim video directly in the browser. Built with React and [ffmpeg.wasm](https://github.com/ffmpegwasm/ffmpeg.wasm)
 

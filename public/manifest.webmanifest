@@ -1,7 +1,7 @@
 {
-  "name": "ourkk.com/crop - ตัดต่อวิดีโอออนไลน์ฟรี",
+  "name": "crop - ตัดต่อวิดีโอออนไลน์ฟรี",
   "short_name": "ourkk.com",
-  "description": "ครอปและตัดต่อวิดีโอออนไลน์ฟรีบน ourkk.com/crop โดยไม่ต้องติดตั้งโปรแกรมและไม่มีลายน้ำ",
+  "description": "ครอปและตัดต่อวิดีโอออนไลน์ฟรีบน crop โดยไม่ต้องติดตั้งโปรแกรมและไม่มีลายน้ำ",
   "start_url": "/crop/",
   "scope": "/crop/",
   "display": "standalone",

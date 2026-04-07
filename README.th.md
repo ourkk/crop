@@ -1,4 +1,4 @@
-# ourkk.com/crop
+# crop
 
 Crop และ trim วิดีโอผ่านเว็บเบราว์เซอร์ สร้างด้วย React และ [ffmpeg.wasm](https://github.com/ffmpegwasm/ffmpeg.wasm)
 
