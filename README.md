@@ -10,18 +10,18 @@ Crop and trim video directly in the browser. Built with React and [ffmpeg.wasm](
 
 ## Building
 
-Install the project with `npm install` or `bun install`.
+Install the project with `bun install` or `bun install`.
 
 Run the development server with:
 
 ```bash
-npm run dev
+bun run dev
 ```
 
 Create a production build with:
 
 ```bash
-npm run build:dist
+bun run build:dist
 ```
 
 If you prefer Bun, use `bun run dev` and `bun run build:dist`.

@@ -18,20 +18,20 @@
 
 - **Framework:** Vitest + jsdom + `@testing-library/react`.
 - Test files live in `src/**/*.test.{ts,tsx}` or `test/**/*.test.{ts,tsx}`.
-- Run tests with: `npx vitest run`
-- Run a single file: `npx vitest run <path>`
+- Run tests with: `bun x vitest run`
+- Run a single file: `bun x vitest run <path>`
 - After any change to a store or utility, run the relevant test suite and confirm it passes before closing the task.
 - Do not skip or ignore failing tests; fix the root cause.
 
 ## TypeScript & Build
 
 - **TypeScript:** strict mode enabled (`strict: true`, `noUnusedLocals`, `noUnusedParameters`). All new code must type-check with zero errors.
-- Build command: `npm run build` (`tsc && vite build`).
-- Lint command: `npm run lint` (ESLint, zero warnings allowed).
+- Build command: `bun run build` (`tsc && vite build`).
+- Lint command: `bun run lint` (ESLint, zero warnings allowed).
 - `@types/node` is a dev dependency for test files only; do not add Node types to application modules.
 
 ## Package Management
 
-- Package manager: **npm**.
+- Package manager and JavaScript runtime: **Bun**.
 - Always use `--save-dev` when installing dev-only packages.
 - Do not upgrade dependencies unless explicitly requested.

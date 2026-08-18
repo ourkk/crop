@@ -66,6 +66,7 @@ export const VideoTrim: React.FC<VideoTrimProps> = ({
   const [zoom, setZoom] = useState(1);
   const [visibleStart, setVisibleStart] = useState(0);
   const ignoreTimeUpdatesRef = useRef(false);
+  const videoRef = useRef(video);
 
   const timelineRef = useRef<HTMLDivElement>(null);
   const visibleDuration = getVisibleDuration(video.duration, zoom);
@@ -75,6 +76,10 @@ export const VideoTrim: React.FC<VideoTrimProps> = ({
   const tickStep = getTickStep(visibleDuration);
   const ticks: number[] = [];
   const firstTick = Math.ceil(visibleStart / tickStep) * tickStep;
+
+  useEffect(() => {
+    videoRef.current = video;
+  }, [video]);
 
   for (
     let tick = firstTick;
@@ -149,7 +154,7 @@ export const VideoTrim: React.FC<VideoTrimProps> = ({
         time[1],
       );
       setCurrentTime(nextCurrentTime);
-      video.currentTime = nextCurrentTime;
+      videoRef.current.currentTime = nextCurrentTime;
       revealTime(nextCurrentTime);
     },
     onMove: ({ x, deltaX, state }) => {
@@ -187,7 +192,7 @@ export const VideoTrim: React.FC<VideoTrimProps> = ({
             newTime[1],
           );
           setCurrentTime(nextCurrentTime);
-          video.currentTime = nextCurrentTime;
+          videoRef.current.currentTime = nextCurrentTime;
           revealTime(deltaTime >= 0 ? newTime[1] : newTime[0]);
           break;
         }
@@ -205,7 +210,7 @@ export const VideoTrim: React.FC<VideoTrimProps> = ({
             newTime[0] = currentTime;
           }
 
-          video.currentTime = Math.min(newTime[0] + 0.01, newTime[1]);
+          videoRef.current.currentTime = Math.min(newTime[0] + 0.01, newTime[1]);
           revealTime(newTime[0]);
           break;
         case 'right':
@@ -222,7 +227,7 @@ export const VideoTrim: React.FC<VideoTrimProps> = ({
             newTime[1] = currentTime;
           }
 
-          video.currentTime = newTime[1];
+          videoRef.current.currentTime = newTime[1];
           revealTime(newTime[1]);
           break;
         case 'seek': {
@@ -232,7 +237,7 @@ export const VideoTrim: React.FC<VideoTrimProps> = ({
             state.time![1],
           );
           setCurrentTime(nextCurrentTime);
-          video.currentTime = nextCurrentTime;
+          videoRef.current.currentTime = nextCurrentTime;
           revealTime(nextCurrentTime);
           break;
         }
@@ -246,7 +251,7 @@ export const VideoTrim: React.FC<VideoTrimProps> = ({
       ignoreTimeUpdatesRef.current = false;
 
       if (typeof state.currentTime !== 'undefined') {
-        video.currentTime = state.currentTime;
+        videoRef.current.currentTime = state.currentTime;
       }
 
       if (!state.paused) {
@@ -260,13 +265,17 @@ export const VideoTrim: React.FC<VideoTrimProps> = ({
   }, [visibleDuration]);
 
   useEffect(() => {
-    setCurrentTime(video.currentTime);
-    setZoom(1);
-    setVisibleStart(0);
+    queueMicrotask(() => {
+      setCurrentTime(video.currentTime);
+      setZoom(1);
+      setVisibleStart(0);
+    });
   }, [video]);
 
   useEffect(() => {
-    setVisibleStart(start => clamp(start, 0, maxVisibleStart));
+    queueMicrotask(() => {
+      setVisibleStart(start => clamp(start, 0, maxVisibleStart));
+    });
   }, [maxVisibleStart]);
 
   useEffect(() => {

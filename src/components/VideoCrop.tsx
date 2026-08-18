@@ -36,10 +36,14 @@ export const VideoCrop: React.FC<VideoCropProps> = ({
   video,
 }) => {
   const { area = [0, 0, video.videoWidth, video.videoHeight] } = transform;
-  const [ratio, setRatio] = useState<Ratio>();
+  const ratio: Ratio =
+    ratioName === 'free'
+      ? undefined
+      : Number(ratioName.split(':')[0]) / Number(ratioName.split(':')[1]);
   const cropRef = useRef<HTMLDivElement>(null);
   const canvasPreviewRef = useRef<HTMLCanvasElement>(null);
   const transformRef = useRef(transform);
+  const onChangeRef = useRef(onChange);
   const [previewSize, setPreviewSize] = useState(() =>
     getFittedPreviewSize(0, 0, video.videoWidth, video.videoHeight),
   );
@@ -47,6 +51,10 @@ export const VideoCrop: React.FC<VideoCropProps> = ({
   useEffect(() => {
     transformRef.current = transform;
   }, [transform]);
+
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  }, [onChange]);
 
   useLayoutEffect(() => {
     const element = cropRef.current;
@@ -110,18 +118,13 @@ export const VideoCrop: React.FC<VideoCropProps> = ({
   }, [video.videoHeight, video.videoWidth]);
 
   useEffect(() => {
-    if (ratioName === 'free') {
-      setRatio(undefined);
+    if (ratio === undefined) {
       return;
     }
 
-    const split = ratioName.split(':');
-    const newRatio = +split[0] / +split[1];
-    setRatio(newRatio);
-
-    const ensuredArea = ensureRatio(newRatio, area);
-    onChange(ensuredArea);
-  }, [ratioName]);
+    const currentArea = transformRef.current.area ?? [0, 0, video.videoWidth, video.videoHeight];
+    onChangeRef.current(ensureRatio(ratio, currentArea));
+  }, [ratio, video.videoHeight, video.videoWidth]);
 
   const { dragProps } = usePointerDrag<{
     dirX: number;

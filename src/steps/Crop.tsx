@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { observer } from 'mobx-react-lite';
 import { runInAction } from 'mobx';
 import {
@@ -56,7 +56,7 @@ export const Crop: React.FC = observer(() => {
     { label: '16:9', value: '16:9' as const },
   ];
 
-  const togglePlayback = () => {
+  const togglePlayback = useCallback(() => {
     if (!video) {
       return;
     }
@@ -66,7 +66,7 @@ export const Crop: React.FC = observer(() => {
     } else {
       video.pause();
     }
-  };
+  }, [video]);
 
   useEffect(() => {
     if (!video) {
@@ -114,7 +114,7 @@ export const Crop: React.FC = observer(() => {
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [video]);
+  }, [togglePlayback, video]);
 
   if (!video) {
     return (

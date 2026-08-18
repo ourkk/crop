@@ -10,18 +10,18 @@ Crop และ trim วิดีโอผ่านเว็บเบราว์
 
 ## การติดตั้ง
 
-ติดตั้งโปรเจกต์ด้วย `npm install` หรือ `bun install`
+ติดตั้งโปรเจกต์ด้วย `bun install` หรือ `bun install`
 
 รัน development server ด้วย:
 
 ```bash
-npm run dev
+bun run dev
 ```
 
 สร้าง production build ด้วย:
 
 ```bash
-npm run build:dist
+bun run build:dist
 ```
 
 ถ้าใช้ Bun ให้ใช้ `bun run dev` และ `bun run build:dist`
