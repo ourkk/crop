@@ -36,7 +36,7 @@ export const VideoCrop: React.FC<VideoCropProps> = ({
   video,
 }) => {
   const { area = [0, 0, video.videoWidth, video.videoHeight] } = transform;
-  const ratio: Ratio =
+  const ratio: Ratio | undefined =
     ratioName === 'free'
       ? undefined
       : Number(ratioName.split(':')[0]) / Number(ratioName.split(':')[1]);
